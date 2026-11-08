@@ -1,0 +1,472 @@
+{% extends 'base.html' %}
+{% block title %}Punto de Venta - Calzados Elegancia{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <div class="lg:col-span-2 space-y-4">
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between items-center">
+            <div class="w-full">
+                <input type="text" id="buscador-pos" onkeyup="filtrarCatalogoPOS()" placeholder="🔍 Buscar calzado por modelo, marca o ID..." class="w-full px-4 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+        </div>
+
+        <div id="grid-catalogo" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[75vh] overflow-y-auto pr-1">
+            {% if productos %}
+                {% for p in productos %}
+                <div class="card-producto bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between hover:shadow-md transition">
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <div class="flex items-center gap-2">
+                                <div class="w-10 h-10 bg-slate-100 text-slate-700 rounded-lg flex items-center justify-center text-lg font-bold border border-slate-200 shadow-inner">
+                                    👞
+                                </div>
+                                <span class="text-xs font-mono font-bold text-slate-400 bg-slate-50 px-2 py-1 rounded border">#{{ p.id }}</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 block mb-1">{{ p.categoria }}</span>
+                                <span class="text-[11px] font-mono text-slate-400">Stock: <strong class="{% if p.stock <= 3 %}text-red-600{% else %}text-slate-700{% endif %}">{{ p.stock }}</strong></span>
+                            </div>
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 text-sm line-clamp-1">{{ p.modelo }}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">{{ p.marca }} | Talla: {{ p.talla }} | Col: {{ p.color }}</p>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t flex justify-between items-center">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block uppercase tracking-wider">Precio</span>
+                            <span class="font-extrabold text-emerald-600 text-base">Bs. {{ "%.2f"|format(p.precio) }}</span>
+                        </div>
+                        {% if p.stock > 0 %}
+                        <button onclick="agregarAlCarrito('{{ p.id }}', '{{ p.modelo }} (T: {{ p.talla }})', {{ p.precio }}, {{ p.stock }})" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition shadow-sm flex items-center gap-1">
+                            <span>➕</span> Agregar
+                        </button>
+                        {% else %}
+                        <span class="text-xs bg-red-100 text-red-700 font-bold px-2.5 py-1 rounded">Agotado</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="col-span-full p-8 text-center bg-white rounded-xl border border-dashed border-slate-300">
+                    <p class="text-slate-400 text-sm italic">No hay productos disponibles en el inventario.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- PANEL DE ORDEN Y DATOS DE FACTURACIÓN -->
+    <div class="bg-white p-5 rounded-2xl shadow-md border border-slate-200 flex flex-col justify-between h-fit sticky top-20 space-y-4">
+        <div>
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">🛒 Orden y Facturación</h3>
+                <button onclick="vaciarCarrito()" class="text-xs text-red-600 hover:underline font-semibold">Vaciar Carrito</button>
+            </div>
+
+            <div id="lista-carrito" class="space-y-2 max-h-40 overflow-y-auto pr-1 text-sm mt-3">
+                <p class="text-slate-400 text-center py-4 italic text-xs">No hay calzados agregados.</p>
+            </div>
+        </div>
+
+        <!-- DATOS DEL CLIENTE PARA LA FACTURA -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5 text-xs">
+            <span class="font-bold text-slate-700 block uppercase tracking-wider text-[10px]">Datos de Facturación / Cliente</span>
+            <div>
+                <label class="block text-slate-500 mb-0.5">Razón Social / Nombre Completo:</label>
+                <input type="text" id="factura-nombre" placeholder="Ej. Juan Pérez / Empresa S.R.L." class="w-full p-2 border rounded-lg bg-white text-xs outline-none focus:ring-1 focus:ring-amber-500">
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-0.5">Cédula de Identidad (CI) / NIT:</label>
+                <input type="text" id="factura-nit" placeholder="Ej. 12956469" class="w-full p-2 border rounded-lg bg-white text-xs outline-none focus:ring-1 focus:ring-amber-500">
+            </div>
+        </div>
+
+        <div class="pt-2 border-t space-y-3">
+            <div class="space-y-1.5 text-xs text-slate-600">
+                <div class="flex justify-between">
+                    <span>Subtotal:</span>
+                    <span id="txt-subtotal" class="font-bold text-slate-800">Bs. 0.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Artículos Totales:</span>
+                    <span id="txt-cantidad-items" class="font-bold text-slate-800">0</span>
+                </div>
+
+                {% if config_global.get('permitir_descuentos', '1') == '1' %}
+                <div class="flex justify-between items-center pt-1">
+                    <span>Descuento Manual (Bs.):</span>
+                    <input type="number" id="input-descuento-manual" min="0" step="0.01" value="0.00" onkeyup="calcularTotalesPOS()" onchange="calcularTotalesPOS()" class="w-24 p-1 text-right border rounded-lg font-bold text-slate-800 bg-slate-50 outline-none">
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="flex justify-between items-center pt-2 border-t">
+                <span class="font-bold text-sm text-slate-900">Total a Cobrar:</span>
+                <span id="txt-total" class="font-extrabold text-lg text-emerald-600">Bs. 0.00</span>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Método de Pago</label>
+                <select id="select-metodo" class="w-full p-2.5 border rounded-lg bg-slate-50 text-xs font-medium outline-none">
+                    <option value="Efectivo">💵 Efectivo</option>
+                    <option value="QR Unimóvil">📱 QR Bancario</option>
+                    <option value="Tarjeta">💳 Tarjeta de Crédito/Débito</option>
+                </select>
+            </div>
+
+            <button onclick="procesarVenta()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg transition text-sm flex items-center justify-center gap-2">
+                <span>✅</span> Confirmar y Emitir Comprobante
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL DE CONFIRMACIÓN PREVIA -->
+<div id="modal-confirmacion-venta" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all duration-300">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4 transform scale-95 transition-transform duration-300">
+        <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
+            ⚠️
+        </div>
+        <div class="text-center">
+            <h3 class="font-extrabold text-lg text-slate-900">¿Confirmar Transacción?</h3>
+            <p class="text-xs text-slate-500 mt-1">Verifique los detalles del pedido y datos fiscales antes de emitir la factura.</p>
+        </div>
+
+        <div id="resumen-confirmacion-pedido" class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-2 max-h-40 overflow-y-auto"></div>
+
+        <div class="flex gap-2 pt-2">
+            <button onclick="ejecutarVentaFinal()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow transition text-xs">
+                Sí, Confirmar Venta
+            </button>
+            <button onclick="cerrarModalConfirmacion()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition text-xs">
+                Cancelar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE COMPROBANTE / FACTURA CON ACCIONES -->
+<div id="modal-comprobante" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all duration-300">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4 text-center transform scale-95 transition-transform duration-300" id="modal-contenido-box">
+        <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner">
+            ✅
+        </div>
+        <div>
+            <h3 class="font-extrabold text-xl text-slate-900">¡Factura Emitida con Éxito!</h3>
+            <p class="text-xs text-slate-500 mt-1">El comprobante fiscal se ha registrado correctamente.</p>
+        </div>
+
+        <div id="zona-impresion-ticket" class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-left space-y-2 text-xs">
+            <div id="detalles-comprobante-modal" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- 4 BOTONES DE ACCIÓN -->
+        <div class="grid grid-cols-2 gap-2 pt-2 text-xs font-bold">
+            <button onclick="imprimirComprobante()" class="bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-xl shadow transition flex items-center justify-center gap-1">
+                <span>🖨️</span> Imprimir
+            </button>
+            <button onclick="descargarComprobantePDF()" class="bg-amber-600 hover:bg-amber-700 text-white py-2.5 rounded-xl shadow transition flex items-center justify-center gap-1">
+                <span>📄</span> Descargar PDF
+            </button>
+            <button onclick="cancelarPedidoModal()" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2.5 rounded-xl transition flex items-center justify-center gap-1">
+                <span>❌</span> Cancelar Pedido
+            </button>
+            <button onclick="confirmarPedidoModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl shadow transition flex items-center justify-center gap-1">
+                <span>✔️</span> Confirmar Pedido
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let carrito = [];
+
+function filtrarCatalogoPOS() {
+    const input = document.getElementById('buscador-pos').value.toLowerCase();
+    const tarjetas = document.getElementsByClassName('card-producto');
+
+    for (let tarjeta of tarjetas) {
+        let texto = tarjeta.textContent || tarjeta.innerText;
+        tarjeta.style.display = texto.toLowerCase().includes(input) ? "" : "none";
+    }
+}
+
+function agregarAlCarrito(id, nombre, precio, stockMax) {
+    let itemExistente = carrito.find(item => item.producto_id === id);
+    if (itemExistente) {
+        if (itemExistente.cantidad < stockMax) {
+            itemExistente.cantidad++;
+        } else {
+            alert("No hay más stock disponible para este artículo.");
+            return;
+        }
+    } else {
+        carrito.push({ producto_id: id, nombre: nombre, precio: precio, cantidad: 1, stockMax: stockMax });
+    }
+    actualizarCarritoUI();
+}
+
+function cambiarCantidad(id, delta) {
+    let item = carrito.find(i => i.producto_id === id);
+    if (item) {
+        item.cantidad += delta;
+        if (item.cantidad <= 0) {
+            carrito = carrito.filter(i => i.producto_id !== id);
+        } else if (item.cantidad > item.stockMax) {
+            item.cantidad = item.stockMax;
+            alert("Alcanzó el límite del stock disponible.");
+        }
+    }
+    actualizarCarritoUI();
+}
+
+function vaciarCarrito() {
+    carrito = [];
+    actualizarCarritoUI();
+}
+
+function actualizarCarritoUI() {
+    const contenedor = document.getElementById('lista-carrito');
+
+    if (carrito.length === 0) {
+        contenedor.innerHTML = `<p class="text-slate-400 text-center py-4 italic text-xs">No hay calzados agregados.</p>`;
+        calcularTotalesPOS();
+        return;
+    }
+
+    let html = '';
+    carrito.forEach(item => {
+        html += `
+            <div class="flex justify-between items-center bg-white p-2 rounded-lg border shadow-sm">
+                <div>
+                    <h5 class="font-bold text-slate-800 text-xs">${item.nombre}</h5>
+                    <span class="text-[11px] text-slate-500">Bs. ${item.precio.toFixed(2)} c/u</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="cambiarCantidad('${item.producto_id}', -1)" class="w-5 h-5 bg-slate-200 rounded font-bold text-xs hover:bg-slate-300">-</button>
+                    <span class="font-bold text-xs">${item.cantidad}</span>
+                    <button onclick="cambiarCantidad('${item.producto_id}', 1)" class="w-5 h-5 bg-slate-200 rounded font-bold text-xs hover:bg-slate-300">+</button>
+                </div>
+            </div>
+        `;
+    });
+
+    contenedor.innerHTML = html;
+    calcularTotalesPOS();
+}
+
+function calcularTotalesPOS() {
+    const txtSubtotal = document.getElementById('txt-subtotal');
+    const txtCantidadItems = document.getElementById('txt-cantidad-items');
+    const txtTotal = document.getElementById('txt-total');
+
+    let subtotal = 0;
+    let totalItems = 0;
+
+    carrito.forEach(item => {
+        subtotal += item.precio * item.cantidad;
+        totalItems += item.cantidad;
+    });
+
+    let descuento = 0;
+    const inputDesc = document.getElementById('input-descuento-manual');
+    if (inputDesc) {
+        descuento = parseFloat(inputDesc.value) || 0;
+    }
+
+    let totalGeneral = Math.max(0, subtotal - descuento);
+
+    txtSubtotal.innerText = `Bs. ${subtotal.toFixed(2)}`;
+    txtCantidadItems.innerText = totalItems;
+    txtTotal.innerText = `Bs. ${totalGeneral.toFixed(2)}`;
+}
+
+function procesarVenta() {
+    if (carrito.length === 0) {
+        mostrarAlertaPersonalizada("Carrito Vacío", "Debe agregar al menos un calzado antes de procesar la venta.", "error");
+        return;
+    }
+
+    const clienteNombre = document.getElementById('factura-nombre').value.trim() || "S/N (Sin Nombre)";
+    const clienteNit = document.getElementById('factura-nit').value.trim() || "0";
+    const metodoPago = document.getElementById('select-metodo').value;
+
+    const contenedorResumen = document.getElementById('resumen-confirmacion-pedido');
+    let htmlResumen = `
+        <div class="border-b pb-2 mb-2">
+            <span class="font-bold text-slate-800 block">Datos del Cliente:</span>
+            <span class="text-slate-600 block">Señor(a): ${clienteNombre}</span>
+            <span class="text-slate-600 block">CI / NIT: ${clienteNit}</span>
+        </div>
+    `;
+
+    let subtotal = 0;
+    carrito.forEach(item => {
+        let sub = item.precio * item.cantidad;
+        subtotal += sub;
+        htmlResumen += `
+            <div class="flex justify-between border-b pb-1">
+                <span class="text-slate-700 font-semibold">${item.cantidad}x ${item.nombre}</span>
+                <span class="font-bold text-slate-900">Bs. ${sub.toFixed(2)}</span>
+            </div>
+        `;
+    });
+
+    let descuento = 0;
+    const inputDesc = document.getElementById('input-descuento-manual');
+    if (inputDesc) {
+        descuento = parseFloat(inputDesc.value) || 0;
+    }
+    let totalGeneral = Math.max(0, subtotal - descuento);
+
+    if (descuento > 0) {
+        htmlResumen += `
+            <div class="flex justify-between text-amber-700 border-b pb-1">
+                <span>Descuento Aplicado:</span>
+                <span class="font-bold">- Bs. ${descuento.toFixed(2)}</span>
+            </div>
+        `;
+    }
+
+    htmlResumen += `
+        <div class="flex justify-between pt-1 font-bold text-slate-800 border-t">
+            <span>Método: <span class="text-amber-600">${metodoPago}</span></span>
+            <span class="text-emerald-600 text-sm">Total: Bs. ${totalGeneral.toFixed(2)}</span>
+        </div>
+    `;
+
+    contenedorResumen.innerHTML = htmlResumen;
+    document.getElementById('modal-confirmacion-venta').classList.remove('hidden');
+}
+
+function cerrarModalConfirmacion() {
+    document.getElementById('modal-confirmacion-venta').classList.add('hidden');
+}
+
+async function ejecutarVentaFinal() {
+    cerrarModalConfirmacion();
+
+    let subtotal = carrito.reduce((acc, i) => acc + (i.precio * i.cantidad), 0);
+    let descuento = 0;
+    const inputDesc = document.getElementById('input-descuento-manual');
+    if (inputDesc) {
+        descuento = parseFloat(inputDesc.value) || 0;
+    }
+    let totalGeneral = Math.max(0, subtotal - descuento);
+    const metodoPago = document.getElementById('select-metodo').value;
+    const clienteNombre = document.getElementById('factura-nombre').value.trim() || "S/N";
+    const clienteNit = document.getElementById('factura-nit').value.trim() || "0";
+
+    const payload = {
+        items: carrito.map(i => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio: i.precio })),
+        metodo_pago: metodoPago,
+        descuento: descuento,
+        total: totalGeneral,
+        cliente_nombre: clienteNombre,
+        cliente_nit: clienteNit
+    };
+
+    try {
+        const res = await fetch('/api/ventas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            abrirModalComprobante(data.venta_id, totalGeneral, metodoPago, clienteNombre, clienteNit);
+        } else {
+            const err = await res.json();
+            mostrarAlertaPersonalizada("Error de Stock", err.error || "No se pudo procesar la transacción.", "error");
+        }
+    } catch (e) {
+        mostrarAlertaPersonalizada("Error de Conexión", "Ocurrió un error inesperado al conectar con el servidor.", "error");
+    }
+}
+
+function abrirModalComprobante(ventaId, total, metodo, clienteNombre, clienteNit) {
+    const contenedorDetalles = document.getElementById('detalles-comprobante-modal');
+    const fechaHora = new Date().toLocaleString();
+    
+    const nombreEmpresa = "{{ config_global.get('nombre_empresa', 'Calzados Elegancia') }}";
+    const nitEmpresa = "NIT: {{ config_global.get('nit_ruc', '1029384019') }}";
+    const pieTicket = "{{ config_global.get('pie_ticket', '¡Gracias por su preferencia!') }}";
+
+    contenedorDetalles.innerHTML = `
+        <div class="text-center pb-2 border-b border-dashed">
+            <h4 class="font-bold text-slate-900 text-sm">${nombreEmpresa}</h4>
+            <p class="text-[10px] text-slate-500">${nitEmpresa}</p>
+            <span class="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-bold uppercase mt-1 inline-block">FACTURA DE VENTA</span>
+        </div>
+        <div class="space-y-1 pt-1 pb-1 border-b text-[11px]">
+            <div class="flex justify-between"><span class="text-slate-500">Señor(a):</span><span class="font-bold text-slate-800">${clienteNombre}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">CI / NIT:</span><span class="font-bold text-slate-800">${clienteNit}</span></div>
+        </div>
+        <div class="flex justify-between border-b pb-1 pt-1"><span class="text-slate-500">Nº Transacción:</span><span class="font-mono font-bold text-slate-800">#${ventaId}</span></div>
+        <div class="flex justify-between border-b pb-1"><span class="text-slate-500">Fecha/Hora:</span><span class="font-bold text-slate-800">${fechaHora}</span></div>
+        <div class="flex justify-between border-b pb-1"><span class="text-slate-500">Método de Pago:</span><span class="font-semibold text-amber-700">${metodo}</span></div>
+        <div class="flex justify-between pt-1 pb-1"><span class="font-bold text-slate-700">Total Facturado:</span><span class="font-extrabold text-emerald-600 text-sm">Bs. ${total.toFixed(2)}</span></div>
+        <div class="text-center pt-2 border-t border-dashed text-[10px] text-slate-400">
+            ${pieTicket}
+        </div>
+    `;
+
+    document.getElementById('modal-comprobante').classList.remove('hidden');
+}
+
+// 1. Imprimir comprobante
+function imprimirComprobante() {
+    window.print();
+}
+
+// 2. Descarga directa automática en PDF
+function descargarComprobantePDF() {
+    const elemento = document.getElementById('zona-impresion-ticket');
+
+    if (!elemento) {
+        alert("No se encontró el comprobante para exportar.");
+        return;
+    }
+
+    const opciones = {
+        margin:       5,
+        filename:     `Factura_CalzadosElegancia_${Date.now()}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: [80, 160], orientation: 'portrait' }
+    };
+
+    html2pdf().from(elemento).set(opciones).save();
+}
+
+// 3. Cancelar pedido
+function cancelarPedidoModal() {
+    document.getElementById('modal-comprobante').classList.add('hidden');
+    vaciarCarrito();
+}
+
+// 4. Confirmar pedido
+function confirmarPedidoModal() {
+    document.getElementById('modal-comprobante').classList.add('hidden');
+    window.location.reload();
+}
+
+function mostrarAlertaPersonalizada(titulo, mensaje, tipo) {
+    const modal = document.getElementById('modal-comprobante');
+    const contenido = document.getElementById('modal-contenido-box');
+    
+    contenido.querySelector('.w-16').className = tipo === 'error' 
+        ? "w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner" 
+        : "w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
+    
+    contenido.querySelector('h3').innerText = titulo;
+    contenido.querySelector('p').innerText = mensaje;
+    document.getElementById('detalles-comprobante-modal').innerHTML = '';
+    
+    modal.classList.remove('hidden');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Inventario - Calzados Elegancia{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- CABECERA PROFESIONAL -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center text-2xl shadow-inner">
+                    📦
+                </div>
+                <div>
+                    <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Gestión de Inventario</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Control general de stock, tallas, precios, imágenes corporativas y datos de identificación.</p>
+                </div>
+            </div>
+        </div>
+        <button onclick="abrirModalProducto()" class="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition-all duration-200 text-xs flex items-center gap-2">
+            <span>➕</span> Registrar Nuevo Calzado
+        </button>
+    </div>
+
+    <!-- TABLA PROFESIONAL DE INVENTARIO -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-400 font-mono text-[10px] uppercase tracking-wider">
+                        <th class="py-3.5 px-4">Artículo / Imagen</th>
+                        <th class="py-3.5 px-4">Modelo / Marca</th>
+                        <th class="py-3.5 px-4">Categoría</th>
+                        <th class="py-3.5 px-4">Talla / Color</th>
+                        <th class="py-3.5 px-4 text-center">Stock</th>
+                        <th class="py-3.5 px-4 text-right">Precio (Bs.)</th>
+                        <th class="py-3.5 px-4 text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                    {% if productos %}
+                        {% for p in productos %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <!-- IMAGEN REAL DEL ARTÍCULO -->
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center flex-shrink-0 shadow-inner">
+                                        {% if p.imagen %}
+                                            <img src="{{ url_for('static', filename='uploads/' + p.imagen) }}" alt="{{ p.modelo }}" class="w-full h-full object-cover">
+                                        {% else %}
+                                            <span class="text-lg">👞</span>
+                                        {% endif %}
+                                    </div>
+                                    <span class="font-mono text-[11px] text-slate-400 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">#{{ p.id }}</span>
+                                </div>
+                            </td>
+
+                            <!-- MODELO / MARCA -->
+                            <td class="py-3 px-4">
+                                <span class="font-bold text-slate-900 block text-sm">{{ p.modelo }}</span>
+                                <span class="text-[11px] text-slate-400 font-medium">{{ p.marca }}</span>
+                            </td>
+
+                            <!-- CATEGORÍA -->
+                            <td class="py-3 px-4">
+                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide">
+                                    {{ p.categoria }}
+                                </span>
+                            </td>
+
+                            <!-- TALLA / COLOR -->
+                            <td class="py-3 px-4">
+                                <span class="text-slate-600 block">Talla: <strong class="text-slate-900 font-bold">{{ p.talla }}</strong></span>
+                                <span class="text-[11px] text-slate-400">Col: {{ p.color }}</span>
+                            </td>
+
+                            <!-- STOCK CON ESTILOS -->
+                            <td class="py-3 px-4 text-center">
+                                {% if p.stock == 0 %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200">
+                                        Agotado (0)
+                                    </span>
+                                {% elif p.stock <= 3 %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                                        ⚠️ Bajo ({{ p.stock }})
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        {{ p.stock }} unidades
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <!-- PRECIO -->
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 text-sm">
+                                Bs. {{ "%.2f"|format(p.precio) }}
+                            </td>
+
+                            <!-- ACCIONES -->
+                            <td class="py-3 px-4 text-center">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <button onclick="editarProducto('{{ p.id }}', '{{ p.modelo }}', '{{ p.marca }}', '{{ p.categoria }}', '{{ p.talla }}', '{{ p.color }}', {{ p.stock }}, {{ p.precio }})" class="bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-700 p-2 rounded-xl transition border border-slate-200 shadow-sm" title="Editar Producto">
+                                        ✏️
+                                    </button>
+                                    <button onclick="eliminarProducto('{{ p.id }}')" class="bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 p-2 rounded-xl transition border border-slate-200 shadow-sm" title="Eliminar Producto">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400 italic">
+                                No hay productos registrados en el inventario actual.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL PARA REGISTRAR / EDITAR CALZADO -->
+<div id="modal-producto" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-lg w-full space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+            <h3 id="modal-titulo" class="font-extrabold text-base text-slate-900">Registrar Nuevo Calzado</h3>
+            <button onclick="cerrarModalProducto()" class="text-slate-400 hover:text-slate-600 font-bold text-sm">✕</button>
+        </div>
+
+        <form id="form-producto" onsubmit="guardarProducto(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
+            <input type="hidden" id="prod-id">
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Modelo:</label>
+                    <input type="text" id="prod-modelo" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Marca:</label>
+                    <input type="text" id="prod-marca" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Categoría:</label>
+                    <select id="prod-categoria" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="Varón">Varón</option>
+                        <option value="Dama">Dama</option>
+                        <option value="Niños">Niños</option>
+                        <option value="Unisex">Unisex</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Talla:</label>
+                    <input type="text" id="prod-talla" required placeholder="Ej. 41" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Color:</label>
+                    <input type="text" id="prod-color" required placeholder="Ej. Negro" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Stock Inicial:</label>
+                    <input type="number" id="prod-stock" min="0" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Precio Unitario (Bs.):</label>
+                    <input type="number" id="prod-precio" min="0" step="0.01" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+            </div>
+
+            <!-- SELECCIÓN DE IMAGEN LOCAL -->
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Imagen del Calzado (desde tu PC):</label>
+                <input type="file" id="prod-imagen" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
+            </div>
+
+            <div class="flex gap-2 pt-3 border-t">
+                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl shadow transition">
+                    Guardar Calzado
+                </button>
+                <button type="button" onclick="cerrarModalProducto()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                    Cancelar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function abrirModalProducto() {
+    document.getElementById('modal-titulo').innerText = "Registrar Nuevo Calzado";
+    document.getElementById('form-producto').reset();
+    document.getElementById('prod-id').value = '';
+    document.getElementById('modal-producto').classList.remove('hidden');
+}
+
+function cerrarModalProducto() {
+    document.getElementById('modal-producto').classList.add('hidden');
+}
+
+function editarProducto(id, modelo, marca, categoria, talla, color, stock, precio) {
+    document.getElementById('modal-titulo').innerText = "Editar Calzado";
+    document.getElementById('prod-id').value = id;
+    document.getElementById('prod-modelo').value = modelo;
+    document.getElementById('prod-marca').value = marca;
+    document.getElementById('prod-categoria').value = categoria;
+    document.getElementById('prod-talla').value = talla;
+    document.getElementById('prod-color').value = color;
+    document.getElementById('prod-stock').value = stock;
+    document.getElementById('prod-precio').value = precio;
+    document.getElementById('modal-producto').classList.remove('hidden');
+}
+
+async function guardarProducto(event) {
+    event.preventDefault();
+    const id = document.getElementById('prod-id').value;
+    
+    const formData = new FormData();
+    formData.append('modelo', document.getElementById('prod-modelo').value);
+    formData.append('marca', document.getElementById('prod-marca').value);
+    formData.append('categoria', document.getElementById('prod-categoria').value);
+    formData.append('talla', document.getElementById('prod-talla').value);
+    formData.append('color', document.getElementById('prod-color').value);
+    formData.append('stock', document.getElementById('prod-stock').value);
+    formData.append('precio', document.getElementById('prod-precio').value);
+
+    const archivoImagen = document.getElementById('prod-imagen').files[0];
+    if (archivoImagen) {
+        formData.append('imagen', archivoImagen);
+    }
+
+    const url = id ? `/api/productos/editar/${id}` : '/api/productos/crear';
+
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            window.location.reload();
+        } else {
+            const err = await res.json();
+            alert("Error al guardar: " + (err.error || "Revise los campos"));
+        }
+    } catch (e) {
+        console.error("Error de conexión:", e);
+        alert("Error de conexión con el servidor.");
+    }
+}
+
+async function eliminarProducto(id) {
+    if (!confirm("¿Está seguro de eliminar este calzado del inventario?")) return;
+
+    try {
+        const res = await fetch(`/api/productos/eliminar/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            window.location.reload();
+        } else {
+            alert("No se pudo eliminar el producto.");
+        }
+    } catch (e) {
+        console.error("Error:", e);
+        alert("Error al conectar con el servidor.");
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+# --- Python & Entornos Virtuales ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# --- Base de Datos y Almacenamiento Local ---
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# --- Variables de Entorno y Configuración Sensible ---
+.env
+.env.local
+.env.production
+instance/config.py
+
+# --- Dependencias y Paquetes del Sistema ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Archivos del Sistema Operativo ---
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux / Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log

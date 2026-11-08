@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+{% block title %}Página Principal - Calzados Elegancia{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- BARRA SUPERIOR: BIENVENIDA, HORA Y FECHA EN TIEMPO REAL -->
+    <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <span class="bg-amber-500 text-slate-900 text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Tienda Shoes</span>
+            <h2 class="text-3xl font-extrabold mt-2 tracking-tight">Bienvenido "Calzados Elegancia" 👞</h2>
+            <p class="text-sm text-slate-300 mt-1">Sistema de Gestión y Control de Venta de Calzados.</p>
+        </div>
+        <div class="bg-white/10 backdrop-blur-md px-6 py-3 rounded-xl border border-white/15 text-center">
+            <div id="reloj-digital" class="text-2xl font-mono font-bold text-amber-400">00:00:00</div>
+            <div id="fecha-actual" class="text-xs text-slate-300 capitalize mt-0.5">Cargando fecha...</div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN DE PUBLICIDAD Y PROMOCIONES ACTIVAS (Gestionada por el Dueño) -->
+    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h3 class="text-lg font-bold text-slate-800">📢 Publicidad y Promociones Vigentes</h3>
+                <p class="text-xs text-slate-500">Campañas y avisos publicitarios actuales en tienda.</p>
+            </div>
+            {% if current_user.rol == 'Administrador' %}
+            <button onclick="abrirModalPublicidad()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl shadow transition flex items-center gap-2 text-xs">
+                <span>➕</span> Cargar Nueva Publicidad
+            </button>
+            {% endif %}
+        </div>
+
+<!-- Banner de Promociones / Publicidad -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% if promociones %}
+                {% for p in promociones %}
+                <div class="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between relative group">
+                    <div>
+                        {% if p.imagen %}
+                        <img src="{{ url_for('static', filename='uploads/' ~ p.imagen) }}" class="w-full h-40 object-cover">
+                        {% endif %}
+                        <div class="p-4">
+                            <h4 class="font-bold text-slate-900 text-base">{{ p.titulo }}</h4>
+                            <p class="text-xs text-slate-600 mt-1">{{ p.descripcion }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Editar y Eliminar (Solo para Administrador) -->
+                    {% if current_user.rol == 'Administrador' %}
+                    <div class="p-4 pt-0 flex gap-2 border-t border-slate-100 bg-slate-50/80 mt-2">
+                        <button onclick="abrirModalEditar('{{ p.id }}', '{{ p.titulo }}', '{{ p.descripcion }}')" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1">
+                            ✏️ Editar
+                        </button>
+                        <button onclick="eliminarPublicidad('{{ p.id }}')" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1">
+                            🗑️ Eliminar
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="col-span-full p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                    <p class="text-slate-400 text-sm italic">No hay promociones publicadas en este momento. El Administrador puede agregar banners y avisos.</p>
+                </div>
+            {% endif %}
+        </div>
+
+    <!-- ALERTAS Y ACCESOS RÁPIDOS A INVENTARIO -->
+    {% if alertas %}
+    <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl shadow-sm">
+        <h4 class="text-red-700 font-bold text-sm">⚠️ Alerta Crítica: Stock </h4>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
+            {% for a in alertas %}
+            <div class="bg-white p-2 rounded border border-red-200 text-xs text-red-800 flex justify-between">
+                <span><strong>{{ a.modelo }}</strong> (T: {{ a.talla }})</span>
+                <span class="font-bold">Stock: {{ a.stock }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- MODAL PARA CARGAR NUEVA PUBLICIDAD -->
+<div id="modal-publicidad" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+            <h3 class="font-extrabold text-slate-900 text-sm">Subir Nueva Publicidad o Banner</h3>
+            <button onclick="cerrarModalPublicidad()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+        </div>
+
+        <form id="form-publicidad" onsubmit="guardarPublicidad(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Título de la Promoción:</label>
+                <input type="text" id="pub-titulo" required placeholder="Ej. Gran Liquidación de Temporada" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Descripción corta:</label>
+                <input type="text" id="pub-descripcion" placeholder="Ej. 20% de descuento en calzados deportivos" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Imagen del Banner (desde tu PC):</label>
+                <input type="file" id="pub-imagen" name="imagen" accept="image/*" required class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
+            </div>
+
+            <div class="flex gap-2 pt-3 border-t">
+                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl transition">
+                    Guardar Publicidad
+                </button>
+                <button type="button" onclick="cerrarModalPublicidad()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                    Cancelar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL PARA EDITAR PUBLICIDAD -->
+<div id="modal-editar-publicidad" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+            <h3 class="font-extrabold text-slate-900 text-sm">Editar Publicidad o Banner</h3>
+            <button onclick="cerrarModalEditar()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+        </div>
+
+        <form id="form-editar-publicidad" onsubmit="actualizarPublicidad(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
+            <input type="hidden" id="edit-id">
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Título de la Promoción:</label>
+                <input type="text" id="edit-titulo" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Descripción corta:</label>
+                <input type="text" id="edit-descripcion" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Nueva Imagen (Opcional - Reemplazará la actual):</label>
+                <input type="file" id="edit-imagen" name="imagen" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
+            </div>
+
+            <div class="flex gap-2 pt-3 border-t">
+                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl transition">
+                    Guardar Cambios
+                </button>
+                <button type="button" onclick="cerrarModalEditar()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                    Cancelar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- SCRIPT DE RELOJ Y CONTROL DE MODAL DE PUBLICIDAD -->
+<!-- SCRIPT DE RELOJ Y CONTROL DE MODAL DE PUBLICIDAD -->
+<script>
+function actualizarReloj() {
+    const ahora = new Date();
+    document.getElementById('reloj-digital').innerText = ahora.toLocaleTimeString();
+    
+    const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('fecha-actual').innerText = ahora.toLocaleDateString('es-ES', opciones);
+}
+setInterval(actualizarReloj, 1000);
+actualizarReloj();
+
+function abrirModalPublicidad() {
+    document.getElementById('modal-publicidad').classList.remove('hidden');
+}
+
+function cerrarModalPublicidad() {
+    document.getElementById('modal-publicidad').classList.add('hidden');
+}
+
+async function guardarPublicidad(event) {
+    // ... tu código de guardar ...
+}
+
+/* ===================================================
+   AQUÍ DEBES PEGAR LAS NUEVAS FUNCIONES DE EDITAR Y ELIMINAR
+   =================================================== */
+
+function abrirModalEditar(id, titulo, descripcion) {
+    document.getElementById('edit-id').value = id;
+    document.getElementById('edit-titulo').value = titulo;
+    document.getElementById('edit-descripcion').value = descripcion;
+    document.getElementById('modal-editar-publicidad').classList.remove('hidden');
+}
+
+function cerrarModalEditar() {
+    document.getElementById('modal-editar-publicidad').classList.add('hidden');
+}
+
+async function actualizarPublicidad(event) {
+    event.preventDefault();
+    const id = document.getElementById('edit-id').value;
+    const formData = new FormData();
+    formData.append('titulo', document.getElementById('edit-titulo').value);
+    formData.append('descripcion', document.getElementById('edit-descripcion').value);
+    
+    const archivo = document.getElementById('edit-imagen').files[0];
+    if (archivo) {
+        formData.append('imagen', archivo);
+    }
+
+    try {
+        const res = await fetch(`/api/publicidad/editar/${id}`, {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            cerrarModalEditar();
+            mostrarNotificacion("Publicidad actualizada con éxito");
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            const err = await res.json();
+            alert("Error al actualizar: " + (err.error || "Revise los datos"));
+        }
+    } catch (e) {
+        console.error("Error:", e);
+        alert("Error de conexión con el servidor.");
+    }
+}
+
+async function eliminarPublicidad(id) {
+    if (!confirm("¿Estás seguro de que deseas eliminar esta publicidad?")) return;
+
+    try {
+        const res = await fetch(`/api/publicidad/eliminar/${id}`, {
+            method: 'POST'
+        });
+
+        if (res.ok) {
+            mostrarNotificacion("Publicidad eliminada correctamente");
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            const err = await res.json();
+            alert("Error al eliminar: " + (err.error || "No se pudo eliminar"));
+        }
+    } catch (e) {
+        console.error("Error:", e);
+        alert("Error de conexión con el servidor.");
+    }
+}
+
+function mostrarNotificacion(texto) {
+    const alerta = document.createElement('div');
+    alerta.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-amber-500/30 flex items-center gap-3 animate-bounce";
+    alerta.innerHTML = `<span class="text-amber-400 text-lg">✅</span> <div><h5 class="font-bold text-xs">Éxito</h5><p class="text-[11px] text-slate-300">${texto}</p></div>`;
+    document.body.appendChild(alerta);
+}
+</script>
+{% endblock %}

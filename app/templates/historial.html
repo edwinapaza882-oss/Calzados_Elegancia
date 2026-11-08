@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Historial y Comisiones - Calzados Elegancia{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <div>
+        <h2 class="text-2xl font-bold text-slate-800">📊 Historial, Ranking de Ventas y Comisiones</h2>
+        <p class="text-sm text-slate-500">Rendimiento del personal de ventas y auditoría general.</p>
+    </div>
+
+    <!-- SECCIÓN RANKING Y COMISIONES (5% de ventas) -->
+    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><span>🏆</span> Ranking de Personal y Comisiones Generadas</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {% for r in ranking %}
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-100 text-amber-800">Top Vendedor</span>
+                    <h4 class="font-bold text-base text-slate-900 mt-2">{{ r.cajero }}</h4>
+                    <p class="text-xs text-slate-500 mt-1">Transacciones: <strong>{{ r.total_ventas }}</strong></p>
+                </div>
+                <div class="mt-4 pt-3 border-t flex justify-between items-center text-xs">
+                    <div>
+                        <span class="text-slate-400 block">Ventas Totales</span>
+                        <span class="font-bold text-slate-800">${{ "%.2f"|format(r.monto_total) }}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-emerald-600 block font-semibold">Comisión (5%)</span>
+                        <span class="font-bold text-emerald-700 text-sm">${{ "%.2f"|format(r.comision) }}</span>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <p class="col-span-full text-center text-slate-400 italic py-4">Aún no hay registros de ventas para calcular comisiones.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- TABLA DE HISTORIAL DETALLADO -->
+    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+        <h3 class="text-lg font-bold text-slate-800 mb-4">Registro de Transacciones</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                    <tr class="bg-slate-100 text-slate-600 uppercase text-xs">
+                        <th class="p-3 border">Nº Venta</th>
+                        <th class="p-3 border">Fecha y Hora</th>
+                        <th class="p-3 border">Cajero Responsable</th>
+                        <th class="p-3 border">Método de Pago</th>
+                        <th class="p-3 border">Total Cobrado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if ventas %}
+                        {% for v in ventas %}
+                        <tr class="hover:bg-slate-50 transition border-b">
+                            <td class="p-3 font-mono font-bold text-slate-700">#{{ v.id }}</td>
+                            <td class="p-3 text-slate-600">{{ v.fecha }}</td>
+                            <td class="p-3 font-semibold text-slate-800">{{ v.cajero }}</td>
+                            <td class="p-3"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-xs font-semibold">{{ v.metodo_pago }}</span></td>
+                            <td class="p-3 font-bold text-emerald-600">${{ "%.2f"|format(v.total) }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="5" class="p-6 text-center text-slate-400 italic">No hay transacciones registradas.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

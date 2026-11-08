@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+{% block title %}Configuración del Sistema - Calzados Elegancia{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-5xl mx-auto">
+    
+    <!-- Encabezado -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <span>⚙️</span> Configuración General del Sistema
+            </h1>
+            <p class="text-xs text-slate-500">Ajustes generales del POS, parámetros de ventas, apariencia visual y seguridad (Exclusivo Administrador).</p>
+        </div>
+        <span class="text-xs bg-amber-100 text-amber-800 font-bold px-3 py-1 rounded-full border border-amber-300">
+            
+        </span>
+    </div>
+
+    <form id="form-configuracion" onsubmit="guardarAjustes(event)" class="space-y-6">
+        
+<!-- SECCIÓN 1: DATOS DE LA EMPRESA & MONEDA GLOBAL -->
+<div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+    <h3 class="font-extrabold text-sm text-slate-800 border-b pb-2 flex items-center gap-2">
+        🏢 Datos de la Empresa y Moneda Global
+    </h3>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div>
+            <label class="block font-semibold text-slate-600 mb-1">Nombre del Comercio</label>
+            <input type="text" name="nombre_empresa" value="{{ config.get('nombre_empresa', 'Calzados Elegancia') }}" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+            <label class="block font-semibold text-slate-600 mb-1">NIT / RUC / Registro</label>
+            <input type="text" name="nit_ruc" value="{{ config.get('nit_ruc', '1029384019') }}" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+            <label class="block font-semibold text-slate-600 mb-1">Moneda Principal del Sistema</label>
+            <select name="moneda" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none font-medium focus:ring-2 focus:ring-amber-500">
+                <option value="Bs." {% if config.get('moneda') == 'Bs.' %}selected{% endif %}>🇧🇴 Bolivianos (Bs.)</option>
+                <option value="$us." {% if config.get('moneda') == '$us.' %}selected{% endif %}>🇺🇸 Dólares Estadounidenses ($us.)</option>
+                <option value="S/." {% if config.get('moneda') == 'S/.' %}selected{% endif %}>🇵🇪 Soles Peruanos (S/.)</option>
+                <option value="$U" {% if config.get('moneda') == '$U' %}selected{% endif %}>🇺🇾 Pesos Uruguayos ($U)</option>
+                <option value="€" {% if config.get('moneda') == '€' %}selected{% endif %}>🇪🇺 Euros (€)</option>
+            </select>
+        </div>
+    </div>
+    <div class="text-xs">
+        <label class="block font-semibold text-slate-600 mb-1">Pie de Página del Ticket PDF</label>
+        <input type="text" name="pie_ticket" value="{{ config.get('pie_ticket', '¡Gracias por su compra!') }}" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+    </div>
+</div>
+
+<!-- Formulario principal de Configuración -->
+<form action="{{ url_for('settings.vista_configuracion') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+
+    <!-- SECCIÓN: PERSONALIZACIÓN VISUAL E INTERFAZ -->
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <h3 class="font-extrabold text-sm text-slate-800 border-b pb-2 flex items-center gap-2">
+            🎨 Personalización Visual e Interfaz
+        </h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            
+            <!-- Selector de Tipo de Fondo -->
+            <div>
+                <label class="block font-semibold text-slate-600 mb-1">Tipo de Fondo del POS</label>
+                <select name="tipo_fondo" id="select-tipo-fondo" onchange="alternarModoFondo()" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none font-medium focus:ring-2 focus:ring-amber-500">
+                    <option value="color" {% if config.get('tipo_fondo', 'color') == 'color' %}selected{% endif %}>🎨 Color Sólido</option>
+                    <option value="imagen" {% if config.get('tipo_fondo') == 'imagen' %}selected{% endif %}>🖼️ Imagen de Fondo Personalizada</option>
+                </select>
+            </div>
+
+            <!-- Selector de Color de Fondo -->
+            <div id="box-color-fondo">
+                <label class="block font-semibold text-slate-600 mb-1">Color de Fondo del POS / Pantallas</label>
+                <div class="flex items-center gap-2 border rounded-xl p-1 bg-slate-50">
+                    <input type="color" name="color_fondo_pos" value="{{ config.get('color_fondo_pos', '#a4c4cc') }}" class="w-8 h-8 rounded-lg cursor-pointer border-0 p-0">
+                    <span class="font-mono text-slate-600 font-bold">{{ config.get('color_fondo_pos', '#a4c4cc') }}</span>
+                </div>
+            </div>
+
+            <!-- Subida de Imagen de Fondo -->
+            <div id="box-imagen-fondo" class="hidden">
+                <label class="block font-semibold text-slate-600 mb-1">Subir Imagen de Fondo (JPG, PNG)</label>
+                <input type="file" name="imagen_fondo" accept="image/*" class="w-full p-1.5 border rounded-xl bg-slate-50 text-slate-500 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                {% if config.get('imagen_fondo_url') %}
+                    <span class="text-[10px] text-emerald-600 font-semibold block mt-1">✔ Imagen actual guardada</span>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+
+    <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition text-xs">
+        💾 Guardar Cambios
+    </button>
+</form>
+
+<script>
+function alternarModoFondo() {
+    const tipo = document.getElementById('select-tipo-fondo').value;
+    const boxColor = document.getElementById('box-color-fondo');
+    const boxImagen = document.getElementById('box-imagen-fondo');
+
+    if (tipo === 'imagen') {
+        boxColor.classList.add('hidden');
+        boxImagen.classList.remove('hidden');
+    } else {
+        boxColor.classList.remove('hidden');
+        boxImagen.classList.add('hidden');
+    }
+}
+
+// Inicializar el estado de los campos al cargar la pantalla
+document.addEventListener("DOMContentLoaded", alternarModoFondo);
+</script>
+
+        <!-- SECCIÓN 4: SEGURIDAD Y ESTADO DEL SISTEMA -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <h3 class="font-extrabold text-sm text-slate-800 border-b pb-2 flex items-center gap-2">
+                🛡️ Mantenimiento y Seguridad
+            </h3>
+            <div class="flex items-center justify-between bg-slate-50 p-4 rounded-xl border">
+                <div>
+                    <h4 class="font-bold text-slate-800 text-xs">Modo Mantenimiento</h4>
+                    <p class="text-[11px] text-slate-500">Bloquea temporalmente las ventas en POS para realizar inventarios físicos.</p>
+                </div>
+                <input type="checkbox" name="modo_mantenimiento" {% if config.get('modo_mantenimiento') == '1' %}checked{% endif %} class="w-5 h-5 text-amber-600 rounded">
+            </div>
+        </div>
+
+        <!-- BOTÓN DE GUARDADO -->
+        <div class="flex justify-end pt-2">
+            <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 py-3 rounded-xl transition shadow-lg text-xs flex items-center gap-2">
+                <span>💾</span> Guardar Todas las Configuraciones
+            </button>
+        </div>
+
+    </form>
+</div>
+
+<!-- MODAL DE NOTIFICACIÓN -->
+<div id="modal-notificacion" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all duration-300">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-sm w-full space-y-4 text-center">
+        <div id="notif-icon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner">
+            ✅
+        </div>
+        <div>
+            <h3 id="notif-titulo" class="font-extrabold text-xl text-slate-900">¡Configuración Guardada!</h3>
+            <p id="notif-mensaje" class="text-xs text-slate-500 mt-1">Los cambios se han aplicado en la base de datos.</p>
+        </div>
+        <button onclick="cerrarModalNotificacion()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl shadow transition text-sm">
+            Aceptar
+        </button>
+    </div>
+</div>
+
+<script>
+async function guardarAjustes(event) {
+    event.preventDefault();
+    const form = document.getElementById('form-configuracion');
+    const formData = new FormData(form);
+
+    try {
+        const res = await fetch('/api/configuracion/guardar', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            mostrarModalNotificacion("¡Guardado Con Éxito!", "Todas las preferencias del sistema se han actualizado correctamente.", "success");
+        } else {
+            const err = await res.json();
+            mostrarModalNotificacion("Error", err.error || "No se pudieron guardar las configuraciones.", "error");
+        }
+    } catch (e) {
+        mostrarModalNotificacion("Error de Conexión", "No se pudo comunicar con el servidor.", "error");
+    }
+}
+
+function mostrarModalNotificacion(titulo, mensaje, tipo) {
+    const modal = document.getElementById('modal-notificacion');
+    const icono = document.getElementById('notif-icon');
+    document.getElementById('notif-titulo').innerText = titulo;
+    document.getElementById('notif-mensaje').innerText = mensaje;
+
+    if (tipo === 'error') {
+        icono.className = "w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
+        icono.innerText = "❌";
+    } else {
+        icono.className = "w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
+        icono.innerText = "✅";
+    }
+
+    modal.classList.remove('hidden');
+}
+
+function cerrarModalNotificacion() {
+    document.getElementById('modal-notificacion').classList.add('hidden');
+    window.location.reload();
+}
+</script>
+{% endblock %}

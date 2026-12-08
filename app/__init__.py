@@ -1,8 +1,10 @@
+import os
+import sqlite3
 from flask import Flask
 from flask_login import LoginManager
 from app.config import Config
 from app.models.database import init_db, get_user_by_id, get_db
-import sqlite3
+
 
 def create_app():
     app = Flask(__name__, instance_relative_config=True)
@@ -27,14 +29,18 @@ def create_app():
     def injectar_configuracion():
         config_dict = {}
         try:
-            conn = sqlite3.connect('instance/calzados.db', timeout=5.0)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='configuraciones'")
-            if cursor.fetchone():
-                cursor.execute("SELECT clave, valor FROM configuraciones")
-                config_dict = {row['clave']: row['valor'] for row in cursor.fetchall()}
-            conn.close()
+            db_path = os.path.join(app.instance_path, 'calzados.db')
+            if os.path.exists(db_path):
+                conn = sqlite3.connect(db_path, timeout=5.0)
+                conn.row_factory = sqlite3.Row
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='configuraciones'"
+                )
+                if cursor.fetchone():
+                    cursor.execute("SELECT clave, valor FROM configuraciones")
+                    config_dict = {row['clave']: row['valor'] for row in cursor.fetchall()}
+                conn.close()
         except Exception:
             pass
         return dict(config_global=config_dict)

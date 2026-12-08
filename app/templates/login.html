@@ -2,55 +2,212 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Iniciar Sesión - Calzados Elegancia</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión - {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes floatCard {
+            0%, 100% {
+                transform: translateY(0px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+            }
+            50% {
+                transform: translateY(-7px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+            }
+        }
+
+        @keyframes enterCard {
+            from {
+                opacity: 0;
+                transform: translateY(18px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .login-bg {
+            {% if config_global and config_global.get('tipo_fondo') == 'imagen' and config_global.get('imagen_fondo_url') %}
+                background-image: url("{{ url_for('static', filename=config_global.get('imagen_fondo_url')) }}") !important;
+                background-color: #120c08 !important;
+            {% else %}
+                background-image: url("{{ url_for('static', filename='img/fondo-dashboard.jpg') }}"),
+                                  url("{{ url_for('static', filename='img/dashboard-bg.jpg') }}");
+                background-color: {{ config_global.get('color_fondo_pos', '#120c08') if config_global else '#120c08' }} !important;
+            {% endif %}
+            background-size: cover !important;
+            background-position: center !important;
+            background-attachment: fixed !important;
+            background-repeat: no-repeat !important;
+        }
+
+        .login-overlay {
+            background: radial-gradient(circle at center, rgba(16, 11, 7, 0.16) 0%, rgba(10, 7, 5, 0.44) 100%);
+            perspective: 1200px;
+        }
+
+        .login-glass {
+            --tilt-x: 0deg;
+            --tilt-y: 0deg;
+            --spot-x: 50%;
+            --spot-y: 20%;
+            background:
+                radial-gradient(420px circle at var(--spot-x) var(--spot-y), rgba(251, 191, 36, 0.14), transparent 65%),
+                rgba(22, 15, 11, 0.36);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(251, 191, 36, 0.36);
+            box-shadow:
+                0 28px 70px -12px rgba(0, 0, 0, 0.85),
+                0 0 35px -8px rgba(245, 158, 11, 0.18),
+                inset 0 1px 0 0 rgba(254, 243, 199, 0.22);
+            transform-style: preserve-3d;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+            animation: enterCard 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, floatCard 6.5s ease-in-out 0.45s infinite;
+        }
+
+        .login-glass:hover {
+            border-color: rgba(251, 191, 36, 0.65);
+            box-shadow:
+                0 35px 80px -12px rgba(0, 0, 0, 0.9),
+                0 0 45px -6px rgba(245, 158, 11, 0.32),
+                inset 0 1px 0 0 rgba(254, 243, 199, 0.3);
+        }
+
+        .login-input {
+            background: rgba(16, 11, 8, 0.56);
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            color: #f5f5f4;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+
+        .login-input::placeholder {
+            color: #c7bfb7;
+        }
+
+        .login-input:focus {
+            outline: none;
+            background: rgba(22, 15, 11, 0.78);
+            border-color: rgba(251, 191, 36, 0.85);
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .login-glass {
+                animation: none;
+                transform: none;
+            }
+        }
+    </style>
 </head>
-<body class="bg-zinc-900 flex items-center justify-center min-h-screen font-sans">
-    <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200">
-        
-        <!-- Encabezado -->
-        <div class="text-center mb-6">
-            <span class="text-5xl">👞</span>
-            <h2 class="text-2xl font-bold text-zinc-900 mt-2 tracking-tight">Calzados Elegancia</h2>
-            <p class="text-xs text-slate-500 uppercase tracking-widest mt-1">Sistema de Gestión y Control</p>
-        </div>
+<body class="login-bg min-h-screen font-sans text-stone-100 antialiased selection:bg-amber-500/30 selection:text-amber-100">
+    <div id="login-scene" class="login-overlay min-h-screen w-full flex items-center justify-center p-4 sm:p-6">
 
-        <!-- Mensajes de Alerta / Error (Flash Messages) -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            {% for category, message in messages %}
-              <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm font-medium flex items-center gap-2">
-                <span>⚠️</span> {{ message }}
-              </div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
+        <!-- TARJETA FLOTANTE TRANSPARENTE INTERACTIVA -->
+        <div id="login-card" class="login-glass w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6">
 
-        <!-- Formulario de Inicio de Sesión -->
-        <form method="POST" action="/login" class="space-y-4">
-            <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Correo Electrónico</label>
-                <input type="email" name="email" required placeholder="admin@elegancia.com" 
-                       class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm bg-slate-50">
-            </div>
-            
-            <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Contraseña</label>
-                <input type="password" name="password" required placeholder="••••••••" 
-                       class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm bg-slate-50">
+            <!-- Encabezado sin ícono -->
+            <div class="text-center space-y-1.5 pt-1">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-amber-100 tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
+                    {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}
+                </h1>
+                <p class="text-[11px] font-semibold text-amber-200/90 uppercase tracking-[0.22em] drop-shadow">
+                    Sistema de Gestión y Control
+                </p>
             </div>
 
-            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3.5 rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 text-sm tracking-wide">
-                Iniciar Sesión
-            </button>
-        </form>
+            <!-- Mensajes de Alerta / Error (Flash Messages) -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                <div class="space-y-2">
+                  {% for category, message in messages %}
+                    <div class="p-3 rounded-xl bg-rose-950/80 border border-rose-400/40 text-rose-200 text-xs font-medium flex items-center gap-2.5 shadow">
+                      <span class="text-base shrink-0">⚠️</span>
+                      <span>{{ message }}</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endwith %}
 
-        <!-- Credenciales por defecto para pruebas -->
-        <div class="mt-6 pt-4 border-t border-slate-100 text-center">
-            <p class="text-xs text-slate-400">Credenciales de Administrador por defecto:</p>
-            <p class="text-[11px] font-mono text-slate-600 mt-1">✉️ admin@elegancia.com | 🔑 Elegancia2026*</p>
+            <!-- Formulario de Inicio de Sesión -->
+            <form method="POST" action="/login" class="space-y-4">
+                <div>
+                    <label for="login-email" class="block text-[11px] font-bold text-amber-200 uppercase tracking-wider mb-1.5 drop-shadow">
+                        Correo Electrónico
+                    </label>
+                    <input id="login-email" type="email" name="email" required autocomplete="email"
+                           placeholder="correo@calzadoselegancia.com"
+                           class="login-input w-full px-3.5 py-3 rounded-xl text-sm">
+                </div>
+
+                <div>
+                    <label for="login-password" class="block text-[11px] font-bold text-amber-200 uppercase tracking-wider mb-1.5 drop-shadow">
+                        Contraseña
+                    </label>
+                    <div class="relative">
+                        <input id="login-password" type="password" name="password" required autocomplete="current-password"
+                               placeholder="••••••••"
+                               class="login-input w-full pl-3.5 pr-11 py-3 rounded-xl text-sm">
+                        <button type="button" onclick="togglePasswordVisibility()" aria-label="Mostrar u ocultar contraseña"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-stone-300 hover:text-amber-200 transition cursor-pointer text-sm">
+                            <span id="icono-ojo">👁️</span>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="w-full mt-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold py-3.5 rounded-xl shadow-lg shadow-amber-600/25 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-sm tracking-wide cursor-pointer">
+                    Iniciar Sesión
+                </button>
+            </form>
+
         </div>
-
     </div>
+
+    <script>
+        function togglePasswordVisibility() {
+            const input = document.getElementById('login-password');
+            const icon = document.getElementById('icono-ojo');
+            if (!input) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) icon.textContent = '🙈';
+            } else {
+                input.type = 'password';
+                if (icon) icon.textContent = '👁️';
+            }
+        }
+
+        (function initInteractiveCard() {
+            const scene = document.getElementById('login-scene');
+            const card = document.getElementById('login-card');
+            if (!scene || !card || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            scene.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const relX = (e.clientX - rect.left) / rect.width;
+                const relY = (e.clientY - rect.top) / rect.height;
+
+                const clampedX = Math.max(0, Math.min(1, relX));
+                const clampedY = Math.max(0, Math.min(1, relY));
+
+                const tiltY = (clampedX - 0.5) * 7;
+                const tiltX = (0.5 - clampedY) * 7;
+
+                card.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`);
+                card.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`);
+                card.style.setProperty('--spot-x', `${(clampedX * 100).toFixed(1)}%`);
+                card.style.setProperty('--spot-y', `${(clampedY * 100).toFixed(1)}%`);
+            });
+
+            scene.addEventListener('mouseleave', () => {
+                card.style.setProperty('--tilt-x', '0deg');
+                card.style.setProperty('--tilt-y', '0deg');
+                card.style.setProperty('--spot-x', '50%');
+                card.style.setProperty('--spot-y', '20%');
+            });
+        })();
+    </script>
 </body>
 </html>

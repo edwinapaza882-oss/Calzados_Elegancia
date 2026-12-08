@@ -1,117 +1,264 @@
 {% extends 'base.html' %}
-{% block title %}Gestión de Inventario - Calzados Elegancia{% endblock %}
+{% block title %}Gestión de Inventario - {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+{% set moneda = config_global.get('moneda', 'Bs.') if config_global else 'Bs.' %}
+{% set es_vendedor = current_user.is_authenticated and (current_user.rol or '')|lower == 'vendedor' %}
 
-    <!-- CABECERA PROFESIONAL -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <div class="flex items-center gap-3">
-                <div class="w-12 h-12 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center text-2xl shadow-inner">
-                    📦
-                </div>
-                <div>
-                    <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Gestión de Inventario</h1>
-                    <p class="text-xs text-slate-500 mt-0.5">Control general de stock, tallas, precios, imágenes corporativas y datos de identificación.</p>
-                </div>
+<style>
+    .cafe-glass {
+        background: rgba(24, 17, 13, 0.56);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border: 1px solid rgba(212, 175, 55, 0.24);
+        box-shadow: 0 20px 45px -15px rgba(10, 6, 4, 0.72);
+        transition: all 0.25s ease;
+    }
+    .cafe-glass:hover {
+        border-color: rgba(251, 191, 36, 0.42);
+    }
+    .cafe-row {
+        transition: background-color 0.2s ease;
+    }
+    .cafe-row:hover {
+        background: rgba(217, 119, 6, 0.11);
+    }
+    .cafe-input {
+        background: rgba(18, 13, 10, 0.72);
+        border: 1px solid rgba(212, 175, 55, 0.25);
+        color: #f5f5f4;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cafe-input::placeholder {
+        color: #a8a29e;
+    }
+    .cafe-input:focus {
+        outline: none;
+        border-color: rgba(251, 191, 36, 0.72);
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+    .cafe-modal {
+        background: rgba(24, 17, 13, 0.92);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(212, 175, 55, 0.32);
+        box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.88);
+    }
+</style>
+
+<div class="relative z-10 space-y-6 pb-12 text-stone-100">
+
+    <!-- CABECERA TRANSPARENTE EN TONO CAFÉ Y ÁMBAR -->
+    <div class="cafe-glass p-6 rounded-3xl flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 bg-amber-500/15 border border-amber-300/30 rounded-2xl flex items-center justify-center text-2xl text-amber-300 shrink-0 shadow-inner">
+                📦
+            </div>
+            <div>
+                <h1 class="text-2xl font-extrabold text-amber-100 tracking-tight drop-shadow">
+                    Gestión de Inventario
+                </h1>
+                <p class="text-xs text-stone-300/85 mt-0.5">
+                    {% if es_vendedor %}
+                        Consulta de existencias, tallas, precios y catálogo en PDF para atención en tienda.
+                    {% else %}
+                        Control general de calzados formales, tallas, precios, imágenes corporativas y reportes en PDF.
+                    {% endif %}
+                </p>
             </div>
         </div>
-        <button onclick="abrirModalProducto()" class="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition-all duration-200 text-xs flex items-center gap-2">
-            <span>➕</span> Registrar Nuevo Calzado
-        </button>
+
+        <!-- BOTONES DE PDF Y REGISTRO -->
+        <div class="flex flex-wrap items-center gap-2.5 w-full xl:w-auto justify-start xl:justify-end">
+            <a href="{{ url_for('inv.exportar_inventario_pdf') }}" target="_blank"
+               class="bg-amber-950/55 hover:bg-amber-900/70 text-amber-100 border border-amber-300/30 font-bold px-4 py-2.5 rounded-xl shadow-lg transition-all duration-200 hover:-translate-y-0.5 text-xs flex items-center gap-2">
+                <span>📄</span> Catálogo Completo PDF
+            </a>
+
+            <a href="{{ url_for('inv.exportar_stock_critico_pdf') }}" target="_blank"
+               class="bg-rose-950/55 hover:bg-rose-900/75 text-rose-200 border border-rose-400/35 font-bold px-4 py-2.5 rounded-xl shadow-lg transition-all duration-200 hover:-translate-y-0.5 text-xs flex items-center gap-2">
+                <span>⚠️</span> Inventario Crítico PDF
+            </a>
+
+            {% if not es_vendedor %}
+            <button type="button" onclick="abrirModalProducto()"
+                    class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-amber-600/25 transition-all duration-200 hover:-translate-y-0.5 text-xs flex items-center gap-2 cursor-pointer">
+                <span>➕</span> Registrar Nuevo Calzado
+            </button>
+            {% endif %}
+        </div>
     </div>
 
-    <!-- TABLA PROFESIONAL DE INVENTARIO -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <!-- BARRA DE FILTROS RÁPIDOS -->
+    <div class="cafe-glass p-4 rounded-3xl space-y-3">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200/85">
+                Buscar y Filtrar Calzados
+            </span>
+            <span id="contador-inventario" class="font-mono text-[11px] text-stone-300">
+                Mostrando {{ productos|length if productos else 0 }} artículos
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="lg:col-span-2">
+                <input type="text" id="filtro-inv-texto" onkeyup="filtrarInventario()"
+                       placeholder="Buscar por modelo, marca, color o talla..."
+                       class="cafe-input w-full px-3.5 py-2 rounded-xl text-xs">
+            </div>
+
+            <div>
+                <select id="filtro-inv-categoria" onchange="filtrarInventario()"
+                        class="cafe-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todas las categorías</option>
+                    <option value="varón">Varón / Caballero</option>
+                    <option value="dama">Dama</option>
+                    <option value="niños">Niños</option>
+                    <option value="unisex">Unisex</option>
+                </select>
+            </div>
+
+            <div class="flex gap-2">
+                <select id="filtro-inv-estado" onchange="filtrarInventario()"
+                        class="cafe-input flex-1 px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todo el stock</option>
+                    <option value="disponible">Disponible (&gt; 3)</option>
+                    <option value="bajo">Stock Bajo (1–3)</option>
+                    <option value="agotado">Agotado (0)</option>
+                </select>
+                <button type="button" onclick="limpiarFiltrosInventario()"
+                        class="bg-white/10 hover:bg-white/20 text-amber-100 border border-amber-200/20 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer"
+                        title="Limpiar filtros">
+                    ↺
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABLA TRANSPARENTE DE INVENTARIO -->
+    <div class="cafe-glass rounded-3xl overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full text-left border-collapse" id="tabla-inventario">
                 <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-400 font-mono text-[10px] uppercase tracking-wider">
+                    <tr class="bg-stone-950/55 border-b border-amber-200/15 text-amber-200/80 font-mono text-[10px] uppercase tracking-wider">
                         <th class="py-3.5 px-4">Artículo / Imagen</th>
                         <th class="py-3.5 px-4">Modelo / Marca</th>
                         <th class="py-3.5 px-4">Categoría</th>
                         <th class="py-3.5 px-4">Talla / Color</th>
                         <th class="py-3.5 px-4 text-center">Stock</th>
-                        <th class="py-3.5 px-4 text-right">Precio (Bs.)</th>
+                        <th class="py-3.5 px-4 text-right">Precio ({{ moneda }})</th>
+                        {% if not es_vendedor %}
                         <th class="py-3.5 px-4 text-center">Acciones</th>
+                        {% endif %}
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                <tbody class="divide-y divide-amber-200/10 text-xs font-medium text-stone-200" id="cuerpo-inventario">
                     {% if productos %}
                         {% for p in productos %}
-                        <tr class="hover:bg-slate-50/80 transition-colors">
+                        {% set estado_stock = 'agotado' if p.stock == 0 else ('bajo' if p.stock <= 3 else 'disponible') %}
+                        <tr class="cafe-row fila-inventario"
+                            data-categoria="{{ (p.categoria or '')|lower }}"
+                            data-estado="{{ estado_stock }}"
+                            data-texto="{{ (p.id|string ~ ' ' ~ (p.modelo or '') ~ ' ' ~ (p.marca or '') ~ ' ' ~ (p.talla or '') ~ ' ' ~ (p.color or '') ~ ' ' ~ (p.categoria or ''))|lower }}">
                             <!-- IMAGEN REAL DEL ARTÍCULO -->
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center flex-shrink-0 shadow-inner">
+                                    <div class="w-12 h-12 rounded-xl bg-stone-950/65 border border-amber-200/20 overflow-hidden flex items-center justify-center flex-shrink-0 shadow-inner">
                                         {% if p.imagen %}
-                                            <img src="{{ url_for('static', filename='uploads/' + p.imagen) }}" alt="{{ p.modelo }}" class="w-full h-full object-cover">
+                                            <img
+                                                src="{{ url_for('static', filename='uploads/' + p.imagen) }}"
+                                                alt="{{ p.modelo }}"
+                                                class="w-full h-full object-cover"
+                                                onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='inline';"
+                                            >
+                                            <span style="display:none;" class="text-lg">👞</span>
                                         {% else %}
                                             <span class="text-lg">👞</span>
                                         {% endif %}
                                     </div>
-                                    <span class="font-mono text-[11px] text-slate-400 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">#{{ p.id }}</span>
+                                    <span class="font-mono text-[11px] text-amber-200/80 font-bold bg-stone-950/60 px-2 py-0.5 rounded-lg border border-amber-200/15">
+                                        #{{ p.id }}
+                                    </span>
                                 </div>
                             </td>
 
                             <!-- MODELO / MARCA -->
                             <td class="py-3 px-4">
-                                <span class="font-bold text-slate-900 block text-sm">{{ p.modelo }}</span>
-                                <span class="text-[11px] text-slate-400 font-medium">{{ p.marca }}</span>
+                                <span class="font-bold text-white block text-sm">{{ p.modelo }}</span>
+                                <span class="text-[11px] text-stone-400 font-medium">{{ p.marca }}</span>
                             </td>
 
                             <!-- CATEGORÍA -->
                             <td class="py-3 px-4">
-                                <span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide">
+                                <span class="bg-amber-500/15 text-amber-200 border border-amber-300/25 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide">
                                     {{ p.categoria }}
                                 </span>
                             </td>
 
                             <!-- TALLA / COLOR -->
                             <td class="py-3 px-4">
-                                <span class="text-slate-600 block">Talla: <strong class="text-slate-900 font-bold">{{ p.talla }}</strong></span>
-                                <span class="text-[11px] text-slate-400">Col: {{ p.color }}</span>
+                                <span class="text-stone-300 block">Talla: <strong class="text-white font-bold">{{ p.talla }}</strong></span>
+                                <span class="text-[11px] text-stone-400">Col: <span class="text-stone-200">{{ p.color }}</span></span>
                             </td>
 
                             <!-- STOCK CON ESTILOS -->
                             <td class="py-3 px-4 text-center">
                                 {% if p.stock == 0 %}
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-200 border border-rose-400/35">
                                         Agotado (0)
                                     </span>
                                 {% elif p.stock <= 3 %}
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-200 border border-amber-400/35">
                                         ⚠️ Bajo ({{ p.stock }})
                                     </span>
                                 {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">
                                         {{ p.stock }} unidades
                                     </span>
                                 {% endif %}
                             </td>
 
                             <!-- PRECIO -->
-                            <td class="py-3 px-4 text-right font-extrabold text-emerald-600 text-sm">
-                                Bs. {{ "%.2f"|format(p.precio) }}
+                            <td class="py-3 px-4 text-right font-extrabold text-emerald-300 text-sm">
+                                {{ moneda }} {{ "%.2f"|format(p.precio) }}
                             </td>
 
                             <!-- ACCIONES -->
+                            {% if not es_vendedor %}
                             <td class="py-3 px-4 text-center">
                                 <div class="flex items-center justify-center gap-1.5">
-                                    <button onclick="editarProducto('{{ p.id }}', '{{ p.modelo }}', '{{ p.marca }}', '{{ p.categoria }}', '{{ p.talla }}', '{{ p.color }}', {{ p.stock }}, {{ p.precio }})" class="bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-700 p-2 rounded-xl transition border border-slate-200 shadow-sm" title="Editar Producto">
+                                    <button
+                                        type="button"
+                                        data-id="{{ p.id }}"
+                                        data-modelo="{{ p.modelo|e }}"
+                                        data-marca="{{ p.marca|e }}"
+                                        data-categoria="{{ p.categoria|e }}"
+                                        data-talla="{{ p.talla|e }}"
+                                        data-color="{{ p.color|e }}"
+                                        data-stock="{{ p.stock }}"
+                                        data-precio="{{ p.precio }}"
+                                        onclick="editarProductoDesdeBoton(this)"
+                                        class="bg-stone-950/60 hover:bg-amber-500/25 text-amber-200 hover:text-amber-100 p-2 rounded-xl transition border border-amber-200/20 shadow-sm cursor-pointer"
+                                        title="Editar Producto"
+                                    >
                                         ✏️
                                     </button>
-                                    <button onclick="eliminarProducto('{{ p.id }}')" class="bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 p-2 rounded-xl transition border border-slate-200 shadow-sm" title="Eliminar Producto">
+                                    <button
+                                        type="button"
+                                        onclick="eliminarProducto('{{ p.id }}')"
+                                        class="bg-stone-950/60 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 p-2 rounded-xl transition border border-amber-200/20 shadow-sm cursor-pointer"
+                                        title="Eliminar Producto"
+                                    >
                                         🗑️
                                     </button>
                                 </div>
                             </td>
+                            {% endif %}
                         </tr>
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="7" class="py-12 text-center text-slate-400 italic">
+                            <td colspan="{{ 6 if es_vendedor else 7 }}" class="py-12 text-center text-stone-400 italic">
                                 No hay productos registrados en el inventario actual.
                             </td>
                         </tr>
@@ -123,12 +270,13 @@
 
 </div>
 
-<!-- MODAL PARA REGISTRAR / EDITAR CALZADO -->
-<div id="modal-producto" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all">
-    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-lg w-full space-y-4">
-        <div class="flex justify-between items-center border-b pb-3">
-            <h3 id="modal-titulo" class="font-extrabold text-base text-slate-900">Registrar Nuevo Calzado</h3>
-            <button onclick="cerrarModalProducto()" class="text-slate-400 hover:text-slate-600 font-bold text-sm">✕</button>
+{% if not es_vendedor %}
+<!-- MODAL TRANSPARENTE EN TONO CAFÉ PARA REGISTRAR / EDITAR CALZADO -->
+<div id="modal-producto" class="fixed inset-0 bg-stone-950/75 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all">
+    <div class="cafe-modal text-stone-100 p-6 rounded-3xl shadow-2xl max-w-lg w-full space-y-4">
+        <div class="flex justify-between items-center border-b border-amber-200/15 pb-3">
+            <h3 id="modal-titulo" class="font-extrabold text-base text-amber-100">Registrar Nuevo Calzado</h3>
+            <button type="button" onclick="cerrarModalProducto()" class="text-stone-400 hover:text-white font-bold text-sm cursor-pointer">✕</button>
         </div>
 
         <form id="form-producto" onsubmit="guardarProducto(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
@@ -136,19 +284,19 @@
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Modelo:</label>
-                    <input type="text" id="prod-modelo" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Modelo:</label>
+                    <input type="text" id="prod-modelo" required class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Marca:</label>
-                    <input type="text" id="prod-marca" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Marca:</label>
+                    <input type="text" id="prod-marca" required class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
             </div>
 
             <div class="grid grid-cols-3 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Categoría:</label>
-                    <select id="prod-categoria" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Categoría:</label>
+                    <select id="prod-categoria" class="cafe-input w-full p-2.5 rounded-xl outline-none">
                         <option value="Varón">Varón</option>
                         <option value="Dama">Dama</option>
                         <option value="Niños">Niños</option>
@@ -156,73 +304,132 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Talla:</label>
-                    <input type="text" id="prod-talla" required placeholder="Ej. 41" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Talla:</label>
+                    <input type="text" id="prod-talla" required placeholder="Ej. 41" class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Color:</label>
-                    <input type="text" id="prod-color" required placeholder="Ej. Negro" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Color:</label>
+                    <input type="text" id="prod-color" required placeholder="Ej. Negro" class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Stock Inicial:</label>
-                    <input type="number" id="prod-stock" min="0" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Stock Inicial:</label>
+                    <input type="number" id="prod-stock" min="0" required class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Precio Unitario (Bs.):</label>
-                    <input type="number" id="prod-precio" min="0" step="0.01" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Precio Unitario ({{ moneda }}):</label>
+                    <input type="number" id="prod-precio" min="0" step="0.01" required class="cafe-input w-full p-2.5 rounded-xl outline-none">
                 </div>
             </div>
 
             <!-- SELECCIÓN DE IMAGEN LOCAL -->
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Imagen del Calzado (desde tu PC):</label>
-                <input type="file" id="prod-imagen" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
+                <label class="block font-semibold text-amber-200/85 mb-1">Imagen del Calzado (desde tu PC):</label>
+                <input type="file" id="prod-imagen" accept="image/*"
+                       class="cafe-input w-full p-2 rounded-xl text-stone-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-stone-950 hover:file:bg-amber-400 outline-none">
             </div>
 
-            <div class="flex gap-2 pt-3 border-t">
-                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl shadow transition">
+            <div class="flex gap-2.5 pt-3 border-t border-amber-200/15">
+                <button type="submit"
+                        class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold py-2.5 rounded-xl shadow transition cursor-pointer">
                     Guardar Calzado
                 </button>
-                <button type="button" onclick="cerrarModalProducto()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                <button type="button" onclick="cerrarModalProducto()"
+                        class="flex-1 bg-white/10 hover:bg-white/20 text-stone-200 font-bold py-2.5 rounded-xl transition cursor-pointer">
                     Cancelar
                 </button>
             </div>
         </form>
     </div>
 </div>
+{% endif %}
 
 <script>
+function filtrarInventario() {
+    const texto = (document.getElementById('filtro-inv-texto')?.value || '').trim().toLowerCase();
+    const categoria = (document.getElementById('filtro-inv-categoria')?.value || '').trim().toLowerCase();
+    const estado = (document.getElementById('filtro-inv-estado')?.value || '').trim().toLowerCase();
+
+    const filas = document.querySelectorAll('#cuerpo-inventario .fila-inventario');
+    let visibles = 0;
+
+    filas.forEach(fila => {
+        const fTexto = (fila.dataset.texto || '').toLowerCase();
+        const fCat = (fila.dataset.categoria || '').toLowerCase();
+        const fEst = (fila.dataset.estado || '').toLowerCase();
+
+        const okTexto = !texto || fTexto.includes(texto);
+        const okCat = !categoria || fCat.includes(categoria);
+        const okEst = !estado || fEst === estado;
+
+        const mostrar = okTexto && okCat && okEst;
+        fila.style.display = mostrar ? '' : 'none';
+        if (mostrar) visibles++;
+    });
+
+    const contador = document.getElementById('contador-inventario');
+    if (contador) {
+        contador.textContent = `Mostrando ${visibles} artículos`;
+    }
+}
+
+function limpiarFiltrosInventario() {
+    document.getElementById('filtro-inv-texto').value = '';
+    document.getElementById('filtro-inv-categoria').value = '';
+    document.getElementById('filtro-inv-estado').value = '';
+    filtrarInventario();
+}
+
+function asegurarCategoria(valor) {
+    const sel = document.getElementById('prod-categoria');
+    if (!sel || !valor) return;
+    if (!Array.from(sel.options).some(o => o.value === valor)) {
+        sel.add(new Option(valor, valor));
+    }
+    sel.value = valor;
+}
+
 function abrirModalProducto() {
+    const modal = document.getElementById('modal-producto');
+    if (!modal) return;
     document.getElementById('modal-titulo').innerText = "Registrar Nuevo Calzado";
     document.getElementById('form-producto').reset();
     document.getElementById('prod-id').value = '';
-    document.getElementById('modal-producto').classList.remove('hidden');
+    modal.classList.remove('hidden');
 }
 
 function cerrarModalProducto() {
-    document.getElementById('modal-producto').classList.add('hidden');
+    const modal = document.getElementById('modal-producto');
+    if (modal) modal.classList.add('hidden');
+}
+
+function editarProductoDesdeBoton(btn) {
+    const d = btn.dataset;
+    editarProducto(d.id, d.modelo, d.marca, d.categoria, d.talla, d.color, d.stock, d.precio);
 }
 
 function editarProducto(id, modelo, marca, categoria, talla, color, stock, precio) {
+    const modal = document.getElementById('modal-producto');
+    if (!modal) return;
     document.getElementById('modal-titulo').innerText = "Editar Calzado";
     document.getElementById('prod-id').value = id;
     document.getElementById('prod-modelo').value = modelo;
     document.getElementById('prod-marca').value = marca;
-    document.getElementById('prod-categoria').value = categoria;
+    asegurarCategoria(categoria);
     document.getElementById('prod-talla').value = talla;
     document.getElementById('prod-color').value = color;
     document.getElementById('prod-stock').value = stock;
     document.getElementById('prod-precio').value = precio;
-    document.getElementById('modal-producto').classList.remove('hidden');
+    document.getElementById('prod-imagen').value = '';
+    modal.classList.remove('hidden');
 }
 
 async function guardarProducto(event) {
     event.preventDefault();
     const id = document.getElementById('prod-id').value;
-    
+
     const formData = new FormData();
     formData.append('modelo', document.getElementById('prod-modelo').value);
     formData.append('marca', document.getElementById('prod-marca').value);
@@ -248,7 +455,7 @@ async function guardarProducto(event) {
         if (res.ok) {
             window.location.reload();
         } else {
-            const err = await res.json();
+            const err = await res.json().catch(() => ({}));
             alert("Error al guardar: " + (err.error || "Revise los campos"));
         }
     } catch (e) {
@@ -265,7 +472,8 @@ async function eliminarProducto(id) {
         if (res.ok) {
             window.location.reload();
         } else {
-            alert("No se pudo eliminar el producto.");
+            const err = await res.json().catch(() => ({}));
+            alert(err.error || "No se pudo eliminar el producto.");
         }
     } catch (e) {
         console.error("Error:", e);

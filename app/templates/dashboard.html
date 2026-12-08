@@ -1,117 +1,301 @@
 {% extends 'base.html' %}
-{% block title %}Página Principal - Calzados Elegancia{% endblock %}
+{% block title %}Panel Principal - {{ config_global.get('nombre_empresa', 'Calzados Elegancia') }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+{% set moneda = config_global.get('moneda', 'Bs.') %}
+{% set promo_fondo = promociones[0].imagen if promociones and promociones[0].imagen else none %}
+{% set es_vendedor = current_user.is_authenticated and (current_user.rol or '')|lower == 'vendedor' %}
 
-    <!-- BARRA SUPERIOR: BIENVENIDA, HORA Y FECHA EN TIEMPO REAL -->
-    <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-4">
-        <div>
-            <span class="bg-amber-500 text-slate-900 text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Tienda Shoes</span>
-            <h2 class="text-3xl font-extrabold mt-2 tracking-tight">Bienvenido "Calzados Elegancia" 👞</h2>
-            <p class="text-sm text-slate-300 mt-1">Sistema de Gestión y Control de Venta de Calzados.</p>
+<style>
+    @keyframes floatSlow {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-4px); }
+    }
+    .dashboard-float {
+        animation: floatSlow 6s ease-in-out infinite;
+    }
+    .glass-panel {
+        background: rgba(20, 14, 10, 0.52);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(212, 175, 55, 0.25);
+        box-shadow: 0 18px 40px -12px rgba(10, 6, 4, 0.72);
+    }
+    .glass-panel:hover {
+        background: rgba(26, 19, 14, 0.66);
+        border-color: rgba(251, 191, 36, 0.55);
+        box-shadow: 0 22px 48px -10px rgba(217, 119, 6, 0.28);
+    }
+    .clock-glass {
+        background: rgba(20, 14, 10, 0.58);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(212, 175, 55, 0.32);
+        box-shadow: 0 18px 40px -12px rgba(10, 6, 4, 0.75);
+    }
+    .clock-glass:hover {
+        background: rgba(26, 19, 14, 0.7);
+        border-color: rgba(251, 191, 36, 0.55);
+    }
+    .confirm-glass {
+        background:
+            radial-gradient(450px circle at 50% 0%, rgba(251, 191, 36, 0.12), transparent 65%),
+            rgba(24, 17, 13, 0.88);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        border: 1px solid rgba(251, 191, 36, 0.32);
+        box-shadow: 0 32px 80px -15px rgba(0, 0, 0, 0.92);
+    }
+</style>
+
+<!-- FONDO FIJO A PANTALLA COMPLETA -->
+<div class="fixed top-16 left-0 right-0 bottom-0 z-0 pointer-events-none select-none overflow-hidden">
+    {% if promo_fondo %}
+        <img src="{{ url_for('static', filename='uploads/' + promo_fondo) }}"
+             alt="Banner promocional"
+             class="w-full h-full object-cover object-[45%_center]">
+    {% else %}
+        <img src="{{ url_for('static', filename='uploads/portada_elegancia_20.jpg') }}"
+             alt="Banner de boutique"
+             class="w-full h-full object-cover object-[45%_center]">
+    {% endif %}
+    <div class="absolute inset-0 bg-gradient-to-l from-stone-950/55 via-transparent to-transparent"></div>
+</div>
+
+<!-- CONTENIDO PRINCIPAL -->
+<div class="relative z-10 pb-14 text-white">
+
+    <!-- 1. PRIMERA PANTALLA: RELOJ ARRIBA A LA DERECHA + TARJETAS MÁS ABAJO AL COSTADO -->
+    <div class="min-h-[calc(100vh-5.5rem)] flex flex-col justify-between py-2">
+
+        <!-- RELOJ EN VIVO (SE MANTIENE ARRIBA A LA DERECHA) -->
+        <div class="w-full lg:w-[248px] lg:fixed lg:right-3.5 lg:top-20 lg:z-20 ml-auto">
+            <div class="dashboard-float clock-glass rounded-2xl px-3.5 py-2.5 space-y-1 transition-all duration-300">
+                <div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-amber-200">
+                    <span class="flex items-center gap-1">
+                        <span>📅</span> Fecha Actual
+                    </span>
+                    <span class="flex items-center gap-1 text-emerald-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> En vivo
+                    </span>
+                </div>
+
+                <p id="fecha-dashboard" class="text-[11px] font-semibold text-white drop-shadow capitalize">
+                    Martes, 08 de diciembre de 2026
+                </p>
+
+                <div class="pt-1 border-t border-amber-200/15 flex items-baseline justify-between gap-2">
+                    <span class="text-[9px] uppercase tracking-wider text-stone-200 font-semibold">Hora Local</span>
+                    <div class="flex items-baseline gap-1">
+                        <span id="dashboard-reloj-hora" class="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-amber-100 to-amber-300 tabular-nums drop-shadow">
+                            12:25:00
+                        </span>
+                        <span id="dashboard-reloj-periodo" class="text-[10px] font-extrabold uppercase text-amber-300">
+                            PM
+                        </span>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="bg-white/10 backdrop-blur-md px-6 py-3 rounded-xl border border-white/15 text-center">
-            <div id="reloj-digital" class="text-2xl font-mono font-bold text-amber-400">00:00:00</div>
-            <div id="fecha-actual" class="text-xs text-slate-300 capitalize mt-0.5">Cargando fecha...</div>
+
+        <!-- 3 TARJETAS KPI MÁS ABAJO EN EL COSTADO DERECHO -->
+        <aside class="w-full lg:w-[248px] lg:fixed lg:right-3.5 lg:bottom-12 lg:z-20 ml-auto mt-10 lg:mt-0 flex flex-col gap-2.5">
+
+            <!-- KPI 1: Ingresos Totales -->
+            <div class="glass-panel px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition-all duration-300 hover:-translate-x-1 cursor-default group">
+                <div class="space-y-0.5 min-w-0">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-amber-200/90 truncate">
+                        Ingresos Totales
+                    </p>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white drop-shadow truncate">
+                        {{ moneda }} {{ "%.2f"|format(total_ventas|default(0)) }}
+                    </h3>
+                    <div class="inline-flex items-center text-[9px] font-semibold text-emerald-200 bg-emerald-500/20 border border-emerald-300/30 px-2 py-0.5 rounded-full">
+                        <span class="mr-1">📈</span> Facturación consolidada
+                    </div>
+                </div>
+                <div class="w-9 h-9 bg-gradient-to-tr from-emerald-500/90 to-teal-400/90 text-white rounded-xl flex items-center justify-center text-sm shadow-lg border border-white/20 transition-transform duration-300 group-hover:scale-110 shrink-0">
+                    💵
+                </div>
+            </div>
+
+            <!-- KPI 2: Transacciones POS -->
+            <div class="glass-panel px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition-all duration-300 hover:-translate-x-1 cursor-default group">
+                <div class="space-y-0.5 min-w-0">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-amber-200/90 truncate">
+                        Transacciones POS
+                    </p>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white drop-shadow truncate">
+                        {{ total_transacciones|default(0) }} <span class="text-xs font-medium text-stone-200">Notas</span>
+                    </h3>
+                    <div class="inline-flex items-center text-[9px] font-semibold text-rose-200 bg-rose-500/20 border border-rose-300/30 px-2 py-0.5 rounded-full">
+                        <span class="mr-1">🧾</span> Comprobantes emitidos
+                    </div>
+                </div>
+                <div class="w-9 h-9 bg-gradient-to-tr from-rose-500/90 to-pink-400/90 text-white rounded-xl flex items-center justify-center text-sm shadow-lg border border-white/20 transition-transform duration-300 group-hover:scale-110 shrink-0">
+                    🛍️
+                </div>
+            </div>
+
+            <!-- KPI 3: Inventario Disponible -->
+            <div class="glass-panel px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2 transition-all duration-300 hover:-translate-x-1 cursor-default group">
+                <div class="space-y-0.5 min-w-0">
+                    <p class="text-[9px] uppercase font-bold tracking-wider text-amber-200/90 truncate">
+                        Inventario Disponible
+                    </p>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white drop-shadow truncate">
+                        {{ total_stock|default(0) }} <span class="text-xs font-medium text-stone-200">Unids.</span>
+                    </h3>
+                    <div class="inline-flex items-center text-[9px] font-semibold text-amber-200 bg-amber-500/20 border border-amber-300/30 px-2 py-0.5 rounded-full">
+                        <span class="mr-1">👞</span> Calzados en tienda
+                    </div>
+                </div>
+                <div class="w-9 h-9 bg-gradient-to-tr from-amber-500/90 to-yellow-500/90 text-slate-950 rounded-xl flex items-center justify-center text-sm shadow-lg border border-white/20 transition-transform duration-300 group-hover:scale-110 shrink-0">
+                    📦
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- BOTÓN DISCRETO ABAJO PARA BAJAR A PUBLICIDAD -->
+        <div class="mt-auto flex justify-center pt-4">
+            <a href="#seccion-publicidad" class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200/85 hover:text-amber-100 bg-stone-950/55 backdrop-blur-md border border-amber-300/20 px-3.5 py-1 rounded-full transition">
+                <span>📢</span> {% if es_vendedor %}Ver Publicidad y Promociones{% else %}Gestionar Publicidad y Promociones{% endif %} <span>↓</span>
+            </a>
         </div>
     </div>
 
-    <!-- SECCIÓN DE PUBLICIDAD Y PROMOCIONES ACTIVAS (Gestionada por el Dueño) -->
-    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-        <div class="flex justify-between items-center mb-4">
+    <!-- 2. SECCIÓN INFERIOR (AL HACER SCROLL): PUBLICIDAD Y PROMOCIONES VIGENTES -->
+    <section id="seccion-publicidad" class="mt-8 glass-panel rounded-3xl p-6 md:p-7 space-y-5 transition-all duration-300">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-amber-200/15 pb-4">
             <div>
-                <h3 class="text-lg font-bold text-slate-800">📢 Publicidad y Promociones Vigentes</h3>
-                <p class="text-xs text-slate-500">Campañas y avisos publicitarios actuales en tienda.</p>
+                <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-amber-100 flex items-center gap-2 drop-shadow">
+                    <span>📢</span>
+                    <span>Publicidad y Promociones Vigentes</span>
+                </h2>
+                <p class="text-xs text-stone-200/85 mt-0.5">
+                    {% if es_vendedor %}
+                        Campañas promocionales activas actualmente en tienda; la primera campaña se muestra como banner de fondo en el panel.
+                    {% else %}
+                        Sube o administra las imágenes promocionales; la primera campaña se muestra como banner de fondo en el panel.
+                    {% endif %}
+                </p>
             </div>
-            {% if current_user.rol == 'Administrador' %}
-            <button onclick="abrirModalPublicidad()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl shadow transition flex items-center gap-2 text-xs">
-                <span>➕</span> Cargar Nueva Publicidad
+
+            {% if not es_vendedor %}
+            <button type="button" onclick="abrirModalPromocion()"
+                class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 rounded-2xl shadow-lg shadow-amber-500/20 transition flex items-center gap-1.5 cursor-pointer shrink-0">
+                <span>+</span>
+                <span>Cargar Nueva Publicidad</span>
             </button>
             {% endif %}
         </div>
 
-<!-- Banner de Promociones / Publicidad -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {% if promociones %}
-                {% for p in promociones %}
-                <div class="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between relative group">
-                    <div>
-                        {% if p.imagen %}
-                        <img src="{{ url_for('static', filename='uploads/' ~ p.imagen) }}" class="w-full h-40 object-cover">
+        {% if promociones %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% for promo in promociones %}
+            <article class="group rounded-3xl bg-stone-950/45 backdrop-blur-md border border-amber-200/20 hover:border-amber-300/50 overflow-hidden shadow-xl transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between">
+                <div>
+                    <div class="h-44 w-full overflow-hidden bg-stone-900/70 relative">
+                        {% if loop.first and promo.imagen %}
+                        <span class="absolute top-3 left-3 z-10 bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full shadow">
+                            Banner Activo
+                        </span>
                         {% endif %}
-                        <div class="p-4">
-                            <h4 class="font-bold text-slate-900 text-base">{{ p.titulo }}</h4>
-                            <p class="text-xs text-slate-600 mt-1">{{ p.descripcion }}</p>
-                        </div>
+
+                        {% if promo.imagen %}
+                            <img src="{{ url_for('static', filename='uploads/' + promo.imagen) }}"
+                                 alt="{{ promo.titulo }}"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        {% else %}
+                            <div class="w-full h-full flex items-center justify-center text-4xl text-amber-200/60">
+                                🖼️
+                            </div>
+                        {% endif %}
                     </div>
 
-                    <!-- Botones de Editar y Eliminar (Solo para Administrador) -->
-                    {% if current_user.rol == 'Administrador' %}
-                    <div class="p-4 pt-0 flex gap-2 border-t border-slate-100 bg-slate-50/80 mt-2">
-                        <button onclick="abrirModalEditar('{{ p.id }}', '{{ p.titulo }}', '{{ p.descripcion }}')" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1">
-                            ✏️ Editar
-                        </button>
-                        <button onclick="eliminarPublicidad('{{ p.id }}')" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1">
-                            🗑️ Eliminar
-                        </button>
+                    <div class="p-4 space-y-1">
+                        <h3 class="font-extrabold text-sm sm:text-base text-white line-clamp-1">
+                            {{ promo.titulo }}
+                        </h3>
+                        <p class="text-xs text-stone-200/80 line-clamp-2 leading-relaxed">
+                            {{ promo.descripcion or 'Modelos seleccionados con disponibilidad inmediata en tienda.' }}
+                        </p>
                     </div>
-                    {% endif %}
                 </div>
-                {% endfor %}
-            {% else %}
-                <div class="col-span-full p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                    <p class="text-slate-400 text-sm italic">No hay promociones publicadas en este momento. El Administrador puede agregar banners y avisos.</p>
-                </div>
-            {% endif %}
-        </div>
 
-    <!-- ALERTAS Y ACCESOS RÁPIDOS A INVENTARIO -->
-    {% if alertas %}
-    <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl shadow-sm">
-        <h4 class="text-red-700 font-bold text-sm">⚠️ Alerta Crítica: Stock </h4>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
-            {% for a in alertas %}
-            <div class="bg-white p-2 rounded border border-red-200 text-xs text-red-800 flex justify-between">
-                <span><strong>{{ a.modelo }}</strong> (T: {{ a.talla }})</span>
-                <span class="font-bold">Stock: {{ a.stock }}</span>
-            </div>
+                {% if not es_vendedor %}
+                <div class="px-4 pb-4 pt-1 flex items-center gap-2.5">
+                    <button type="button"
+                        onclick="editarPromocion('{{ promo.id }}', '{{ promo.titulo|e }}', '{{ (promo.descripcion or '')|e }}')"
+                        class="flex-1 bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-extrabold text-xs py-2 rounded-xl shadow transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>✏️</span>
+                        <span>Editar</span>
+                    </button>
+                    <button type="button"
+                        data-id="{{ promo.id }}"
+                        data-titulo="{{ promo.titulo|e }}"
+                        onclick="eliminarPromocionDesdeBoton(this)"
+                        class="flex-1 bg-rose-500/90 hover:bg-rose-500 text-white font-bold text-xs py-2 rounded-xl shadow transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>🗑️</span>
+                        <span>Eliminar</span>
+                    </button>
+                </div>
+                {% endif %}
+            </article>
             {% endfor %}
         </div>
-    </div>
-    {% endif %}
+        {% else %}
+        <div class="rounded-3xl bg-stone-950/35 border border-dashed border-amber-200/25 p-8 text-center space-y-1">
+            <p class="text-sm font-semibold text-white">No hay publicidad registrada actualmente.</p>
+            {% if not es_vendedor %}
+            <p class="text-xs text-stone-200/80">
+                Haz clic en <strong class="text-amber-300">+ Cargar Nueva Publicidad</strong> para subir tu imagen promocional.
+            </p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
 
 </div>
 
-<!-- MODAL PARA CARGAR NUEVA PUBLICIDAD -->
-<div id="modal-publicidad" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
-        <div class="flex justify-between items-center border-b pb-3">
-            <h3 class="font-extrabold text-slate-900 text-sm">Subir Nueva Publicidad o Banner</h3>
-            <button onclick="cerrarModalPublicidad()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+{% if not es_vendedor %}
+<!-- MODAL PARA CARGAR / EDITAR PUBLICIDAD -->
+<div id="modal-promocion" class="fixed inset-0 bg-stone-950/75 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-stone-900/95 backdrop-blur-xl border border-amber-200/25 text-white p-6 rounded-3xl shadow-2xl max-w-md w-full space-y-4">
+        <div class="flex justify-between items-center border-b border-white/15 pb-3">
+            <h3 id="modal-promo-titulo" class="font-extrabold text-base text-amber-100">Cargar Nueva Publicidad</h3>
+            <button type="button" onclick="cerrarModalPromocion()" class="text-stone-400 hover:text-white text-sm font-bold cursor-pointer">✕</button>
         </div>
 
-        <form id="form-publicidad" onsubmit="guardarPublicidad(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
+        <form id="form-promocion" onsubmit="guardarPromocion(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
+            <input type="hidden" id="promo-id">
+
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Título de la Promoción:</label>
-                <input type="text" id="pub-titulo" required placeholder="Ej. Gran Liquidación de Temporada" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                <label class="block font-semibold text-stone-200 mb-1">Título de la Campaña:</label>
+                <input type="text" id="promo-titulo" required placeholder="Ej. Nueva Temporada"
+                    class="w-full p-2.5 rounded-xl bg-stone-950/70 border border-amber-200/20 text-white placeholder-stone-500 outline-none focus:ring-2 focus:ring-amber-400">
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Descripción corta:</label>
-                <input type="text" id="pub-descripcion" placeholder="Ej. 20% de descuento en calzados deportivos" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
+                <label class="block font-semibold text-stone-200 mb-1">Descripción:</label>
+                <textarea id="promo-descripcion" rows="3" placeholder="Ej. Modelos seleccionados con disponibilidad inmediata en tienda."
+                    class="w-full p-2.5 rounded-xl bg-stone-950/70 border border-amber-200/20 text-white placeholder-stone-500 outline-none focus:ring-2 focus:ring-amber-400"></textarea>
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Imagen del Banner (desde tu PC):</label>
-                <input type="file" id="pub-imagen" name="imagen" accept="image/*" required class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
+                <label class="block font-semibold text-stone-200 mb-1">Imagen Publicitaria:</label>
+                <input type="file" id="promo-imagen" accept="image/*"
+                    class="w-full p-2 rounded-xl bg-stone-950/70 border border-amber-200/20 text-stone-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-400 file:text-slate-950 hover:file:bg-amber-300 outline-none">
             </div>
 
-            <div class="flex gap-2 pt-3 border-t">
-                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl transition">
+            <div class="flex gap-2.5 pt-3 border-t border-white/15">
+                <button type="submit"
+                    class="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold py-2.5 rounded-xl shadow transition cursor-pointer">
                     Guardar Publicidad
                 </button>
-                <button type="button" onclick="cerrarModalPublicidad()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                <button type="button" onclick="cerrarModalPromocion()"
+                    class="flex-1 bg-white/10 hover:bg-white/20 text-stone-200 font-bold py-2.5 rounded-xl transition cursor-pointer">
                     Cancelar
                 </button>
             </div>
@@ -119,142 +303,273 @@
     </div>
 </div>
 
-<!-- MODAL PARA EDITAR PUBLICIDAD -->
-<div id="modal-editar-publicidad" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
-        <div class="flex justify-between items-center border-b pb-3">
-            <h3 class="font-extrabold text-slate-900 text-sm">Editar Publicidad o Banner</h3>
-            <button onclick="cerrarModalEditar()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+<!-- MODAL PROFESIONAL DE CONFIRMACIÓN -->
+<div id="modal-confirmacion"
+     class="fixed inset-0 z-[90] hidden items-center justify-center p-4 bg-stone-950/75 backdrop-blur-md transition-opacity duration-200"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="confirm-titulo"
+     aria-describedby="confirm-mensaje">
+    <div id="modal-confirmacion-panel"
+         class="confirm-glass w-full max-w-md rounded-3xl p-6 sm:p-7 text-stone-100 transform transition-all duration-200 scale-95 opacity-0">
+
+        <div class="flex items-start gap-4">
+            <div id="confirm-icono-wrap"
+                 class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                <span id="confirm-icono">🗑️</span>
+            </div>
+
+            <div class="flex-1 min-w-0">
+                <span id="confirm-etiqueta"
+                      class="inline-block text-[10px] font-mono uppercase tracking-[0.18em] text-amber-300/80 mb-1">
+                    Confirmación requerida
+                </span>
+                <h3 id="confirm-titulo" class="text-lg font-extrabold text-amber-100 leading-snug">
+                    ¿Deseas eliminar esta campaña publicitaria?
+                </h3>
+                <p id="confirm-mensaje" class="text-xs text-stone-300/85 mt-1.5 leading-relaxed">
+                    Esta acción retirará la campaña seleccionada de forma permanente.
+                </p>
+            </div>
         </div>
 
-        <form id="form-editar-publicidad" onsubmit="actualizarPublicidad(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
-            <input type="hidden" id="edit-id">
-            <div>
-                <label class="block font-semibold text-slate-600 mb-1">Título de la Promoción:</label>
-                <input type="text" id="edit-titulo" required class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
+        <div class="mt-6 pt-4 border-t border-amber-200/15 flex items-center justify-end gap-2.5">
+            <button type="button"
+                    id="btn-confirm-cancelar"
+                    class="px-4 py-2.5 rounded-xl text-xs font-bold text-stone-200 bg-white/10 hover:bg-white/15 border border-amber-200/20 transition cursor-pointer">
+                Cancelar
+            </button>
 
-            <div>
-                <label class="block font-semibold text-slate-600 mb-1">Descripción corta:</label>
-                <input type="text" id="edit-descripcion" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-
-            <div>
-                <label class="block font-semibold text-slate-600 mb-1">Nueva Imagen (Opcional - Reemplazará la actual):</label>
-                <input type="file" id="edit-imagen" name="imagen" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 outline-none">
-            </div>
-
-            <div class="flex gap-2 pt-3 border-t">
-                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl transition">
-                    Guardar Cambios
-                </button>
-                <button type="button" onclick="cerrarModalEditar()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
-                    Cancelar
-                </button>
-            </div>
-        </form>
+            <button type="button"
+                    id="btn-confirm-aceptar"
+                    class="px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 border border-rose-400/30 shadow-lg shadow-rose-950/50 transition cursor-pointer inline-flex items-center justify-center gap-2 min-w-[115px]">
+                <span id="btn-confirm-texto">Eliminar</span>
+            </button>
+        </div>
     </div>
 </div>
+{% endif %}
 
-
-<!-- SCRIPT DE RELOJ Y CONTROL DE MODAL DE PUBLICIDAD -->
-<!-- SCRIPT DE RELOJ Y CONTROL DE MODAL DE PUBLICIDAD -->
 <script>
-function actualizarReloj() {
+function actualizarRelojDashboard() {
     const ahora = new Date();
-    document.getElementById('reloj-digital').innerText = ahora.toLocaleTimeString();
-    
-    const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    document.getElementById('fecha-actual').innerText = ahora.toLocaleDateString('es-ES', opciones);
-}
-setInterval(actualizarReloj, 1000);
-actualizarReloj();
+    const horaEl = document.getElementById('dashboard-reloj-hora');
+    const periodoEl = document.getElementById('dashboard-reloj-periodo');
+    const fechaEl = document.getElementById('fecha-dashboard');
 
-function abrirModalPublicidad() {
-    document.getElementById('modal-publicidad').classList.remove('hidden');
-}
+    if (horaEl && periodoEl) {
+        const horas24 = ahora.getHours();
+        const periodo = horas24 >= 12 ? 'PM' : 'AM';
+        const horas12 = String(horas24 % 12 || 12).padStart(2, '0');
+        const minutos = String(ahora.getMinutes()).padStart(2, '0');
+        const segundos = String(ahora.getSeconds()).padStart(2, '0');
+        horaEl.textContent = `${horas12}:${minutos}:${segundos}`;
+        periodoEl.textContent = periodo;
+    }
 
-function cerrarModalPublicidad() {
-    document.getElementById('modal-publicidad').classList.add('hidden');
-}
-
-async function guardarPublicidad(event) {
-    // ... tu código de guardar ...
-}
-
-/* ===================================================
-   AQUÍ DEBES PEGAR LAS NUEVAS FUNCIONES DE EDITAR Y ELIMINAR
-   =================================================== */
-
-function abrirModalEditar(id, titulo, descripcion) {
-    document.getElementById('edit-id').value = id;
-    document.getElementById('edit-titulo').value = titulo;
-    document.getElementById('edit-descripcion').value = descripcion;
-    document.getElementById('modal-editar-publicidad').classList.remove('hidden');
+    if (fechaEl) {
+        fechaEl.textContent = ahora.toLocaleDateString('es-BO', {
+            weekday: 'long',
+            day: '2-digit',
+            month: 'long',
+            year: 'numeric'
+        });
+    }
 }
 
-function cerrarModalEditar() {
-    document.getElementById('modal-editar-publicidad').classList.add('hidden');
+actualizarRelojDashboard();
+setInterval(actualizarRelojDashboard, 1000);
+
+(() => {
+    const modal = document.getElementById('modal-confirmacion');
+    const panel = document.getElementById('modal-confirmacion-panel');
+    const tituloEl = document.getElementById('confirm-titulo');
+    const mensajeEl = document.getElementById('confirm-mensaje');
+    const etiquetaEl = document.getElementById('confirm-etiqueta');
+    const iconoEl = document.getElementById('confirm-icono');
+    const iconoWrapEl = document.getElementById('confirm-icono-wrap');
+    const btnAceptar = document.getElementById('btn-confirm-aceptar');
+    const btnTexto = document.getElementById('btn-confirm-texto');
+    const btnCancelar = document.getElementById('btn-confirm-cancelar');
+
+    let resolverActual = null;
+    let bloqueado = false;
+
+    function cerrarVisual(resultado) {
+        if (!modal || !panel) return;
+        panel.classList.remove('scale-100', 'opacity-100');
+        panel.classList.add('scale-95', 'opacity-0');
+
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            bloqueado = false;
+            if (btnAceptar) btnAceptar.disabled = false;
+            if (btnCancelar) btnCancelar.disabled = false;
+
+            const resolver = resolverActual;
+            resolverActual = null;
+            if (typeof resolver === 'function') {
+                resolver(resultado);
+            }
+        }, 160);
+    }
+
+    window.confirmarAccionModal = function ({
+        etiqueta = 'Publicidad y Promociones',
+        titulo = '¿Deseas eliminar esta campaña publicitaria?',
+        mensaje = 'Esta acción eliminará la campaña seleccionada de forma permanente.',
+        textoConfirmar = 'Eliminar',
+        textoCancelar = 'Cancelar',
+        icono = '🗑️',
+        variante = 'peligro'
+    } = {}) {
+        if (!modal || !panel) {
+            return Promise.resolve(window.confirm(titulo));
+        }
+
+        if (resolverActual) {
+            resolverActual(false);
+            resolverActual = null;
+        }
+
+        etiquetaEl.textContent = etiqueta;
+        tituloEl.textContent = titulo;
+        mensajeEl.textContent = mensaje;
+        btnTexto.textContent = textoConfirmar;
+        btnCancelar.textContent = textoCancelar;
+        iconoEl.textContent = icono;
+
+        if (variante === 'ambar') {
+            iconoWrapEl.className = 'w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-300/35 flex items-center justify-center text-2xl shrink-0 shadow-inner';
+            btnAceptar.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold text-stone-950 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 shadow-lg shadow-amber-600/25 transition cursor-pointer inline-flex items-center justify-center gap-2 min-w-[115px]';
+        } else {
+            iconoWrapEl.className = 'w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-2xl shrink-0 shadow-inner';
+            btnAceptar.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 border border-rose-400/30 shadow-lg shadow-rose-950/50 transition cursor-pointer inline-flex items-center justify-center gap-2 min-w-[115px]';
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        requestAnimationFrame(() => {
+            panel.classList.remove('scale-95', 'opacity-0');
+            panel.classList.add('scale-100', 'opacity-100');
+            btnCancelar.focus();
+        });
+
+        return new Promise((resolve) => {
+            resolverActual = resolve;
+        });
+    };
+
+    btnAceptar?.addEventListener('click', () => {
+        if (bloqueado) return;
+        bloqueado = true;
+        btnAceptar.disabled = true;
+        if (btnCancelar) btnCancelar.disabled = true;
+        if (btnTexto) btnTexto.textContent = 'Procesando...';
+        cerrarVisual(true);
+    });
+
+    btnCancelar?.addEventListener('click', () => {
+        if (bloqueado) return;
+        cerrarVisual(false);
+    });
+
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal && !bloqueado) {
+            cerrarVisual(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden') && !bloqueado) {
+            cerrarVisual(false);
+        }
+    });
+})();
+
+function abrirModalPromocion() {
+    const modal = document.getElementById('modal-promocion');
+    if (!modal) return;
+    document.getElementById('modal-promo-titulo').textContent = 'Cargar Nueva Publicidad';
+    document.getElementById('form-promocion').reset();
+    document.getElementById('promo-id').value = '';
+    modal.classList.remove('hidden');
 }
 
-async function actualizarPublicidad(event) {
+function cerrarModalPromocion() {
+    const modal = document.getElementById('modal-promocion');
+    if (modal) modal.classList.add('hidden');
+}
+
+function editarPromocion(id, titulo, descripcion) {
+    const modal = document.getElementById('modal-promocion');
+    if (!modal) return;
+    document.getElementById('modal-promo-titulo').textContent = 'Editar Publicidad';
+    document.getElementById('promo-id').value = id;
+    document.getElementById('promo-titulo').value = titulo;
+    document.getElementById('promo-descripcion').value = descripcion;
+    modal.classList.remove('hidden');
+}
+
+async function guardarPromocion(event) {
     event.preventDefault();
-    const id = document.getElementById('edit-id').value;
+    const id = document.getElementById('promo-id').value;
     const formData = new FormData();
-    formData.append('titulo', document.getElementById('edit-titulo').value);
-    formData.append('descripcion', document.getElementById('edit-descripcion').value);
-    
-    const archivo = document.getElementById('edit-imagen').files[0];
-    if (archivo) {
-        formData.append('imagen', archivo);
+    formData.append('titulo', document.getElementById('promo-titulo').value.trim());
+    formData.append('descripcion', document.getElementById('promo-descripcion').value.trim());
+
+    const imgInput = document.getElementById('promo-imagen');
+    if (imgInput.files && imgInput.files[0]) {
+        formData.append('imagen', imgInput.files[0]);
     }
 
-    try {
-        const res = await fetch(`/api/publicidad/editar/${id}`, {
-            method: 'POST',
-            body: formData
-        });
+    const url = id ? `/api/publicidad/editar/${id}` : '/api/publicidad/crear';
 
+    try {
+        const res = await fetch(url, { method: 'POST', body: formData });
         if (res.ok) {
-            cerrarModalEditar();
-            mostrarNotificacion("Publicidad actualizada con éxito");
-            setTimeout(() => window.location.reload(), 1000);
+            window.location.reload();
         } else {
-            const err = await res.json();
-            alert("Error al actualizar: " + (err.error || "Revise los datos"));
+            const err = await res.json().catch(() => ({}));
+            alert(err.error || 'No se pudo guardar la publicidad.');
         }
     } catch (e) {
-        console.error("Error:", e);
-        alert("Error de conexión con el servidor.");
+        alert('Error de conexión con el servidor.');
     }
 }
 
-async function eliminarPublicidad(id) {
-    if (!confirm("¿Estás seguro de que deseas eliminar esta publicidad?")) return;
-
-    try {
-        const res = await fetch(`/api/publicidad/eliminar/${id}`, {
-            method: 'POST'
-        });
-
-        if (res.ok) {
-            mostrarNotificacion("Publicidad eliminada correctamente");
-            setTimeout(() => window.location.reload(), 1000);
-        } else {
-            const err = await res.json();
-            alert("Error al eliminar: " + (err.error || "No se pudo eliminar"));
-        }
-    } catch (e) {
-        console.error("Error:", e);
-        alert("Error de conexión con el servidor.");
-    }
+function eliminarPromocionDesdeBoton(btn) {
+    eliminarPromocion(btn.dataset.id, btn.dataset.titulo || '');
 }
 
-function mostrarNotificacion(texto) {
-    const alerta = document.createElement('div');
-    alerta.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-amber-500/30 flex items-center gap-3 animate-bounce";
-    alerta.innerHTML = `<span class="text-amber-400 text-lg">✅</span> <div><h5 class="font-bold text-xs">Éxito</h5><p class="text-[11px] text-slate-300">${texto}</p></div>`;
-    document.body.appendChild(alerta);
+async function eliminarPromocion(id, tituloCampana = '') {
+    const confirmado = await confirmarAccionModal({
+        etiqueta: 'Publicidad y Promociones',
+        titulo: '¿Deseas eliminar esta campaña publicitaria?',
+        mensaje: tituloCampana
+            ? `Se retirará "${tituloCampana}" de forma permanente del panel.`
+            : 'Esta acción retirará la campaña seleccionada de forma permanente.',
+        textoConfirmar: 'Sí, eliminar',
+        textoCancelar: 'Cancelar',
+        icono: '📢',
+        variante: 'peligro'
+    });
+
+    if (!confirmado) return;
+
+    try {
+        const res = await fetch(`/api/publicidad/eliminar/${id}`, { method: 'POST' });
+        if (res.ok) {
+            window.location.reload();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            alert(err.error || 'No se pudo eliminar la publicidad.');
+        }
+    } catch (e) {
+        alert('Error de conexión con el servidor.');
+    }
 }
 </script>
 {% endblock %}

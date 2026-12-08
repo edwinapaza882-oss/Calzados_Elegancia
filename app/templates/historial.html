@@ -1,72 +1,548 @@
 {% extends 'base.html' %}
-{% block title %}Historial y Comisiones - Calzados Elegancia{% endblock %}
+{% block title %}Historial y Comisiones - {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}{% endblock %}
 
 {% block content %}
-<div class="space-y-8">
-    <div>
-        <h2 class="text-2xl font-bold text-slate-800">📊 Historial, Ranking de Ventas y Comisiones</h2>
-        <p class="text-sm text-slate-500">Rendimiento del personal de ventas y auditoría general.</p>
+{% set moneda = config_global.get('moneda', 'Bs.') if config_global else 'Bs.' %}
+
+<style>
+    .hist-glass {
+        background: rgba(24, 17, 13, 0.56);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border: 1px solid rgba(212, 175, 55, 0.24);
+        box-shadow: 0 20px 45px -15px rgba(10, 6, 4, 0.72);
+        transition: all 0.25s ease;
+    }
+    .hist-glass:hover {
+        border-color: rgba(251, 191, 36, 0.42);
+    }
+    .hist-card {
+        background: rgba(20, 14, 10, 0.52);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(212, 175, 55, 0.22);
+        box-shadow: 0 14px 32px -12px rgba(10, 6, 4, 0.72);
+        transition: all 0.25s ease;
+    }
+    .hist-card:hover {
+        background: rgba(28, 20, 15, 0.68);
+        border-color: rgba(251, 191, 36, 0.52);
+        transform: translateY(-2px);
+    }
+    .hist-row {
+        transition: background-color 0.2s ease;
+    }
+    .hist-row:hover {
+        background: rgba(217, 119, 6, 0.11);
+    }
+    .hist-input {
+        background: rgba(18, 13, 10, 0.72);
+        border: 1px solid rgba(212, 175, 55, 0.25);
+        color: #f5f5f4;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hist-input::placeholder {
+        color: #a8a29e;
+    }
+    .hist-input:focus {
+        outline: none;
+        border-color: rgba(251, 191, 36, 0.72);
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+    .hist-modal {
+        background: rgba(24, 17, 13, 0.95);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(212, 175, 55, 0.34);
+        box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.9);
+    }
+</style>
+
+<div class="relative z-10 space-y-6 pb-12 text-stone-100">
+
+    <!-- ENCABEZADO Y BOTONES DE REPORTE -->
+    <div class="hist-glass p-6 rounded-3xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div>
+            <h2 class="text-2xl font-extrabold text-amber-100 tracking-tight flex items-center gap-2.5 drop-shadow">
+                <span>📊</span>
+                <span>Historial, Ranking de Ventas y Comisiones</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-stone-300/85 mt-1">
+                Rendimiento del personal de ventas, razón social y CI/NIT de clientes, cálculo de comisiones (5%) y auditoría en {{ moneda }}.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end">
+            <button type="button" onclick="generarReporteFiltrado()"
+                    class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-amber-600/25 transition-all duration-200 hover:-translate-y-0.5 text-xs flex items-center gap-2 cursor-pointer">
+                <span>📑</span> Generar Reporte
+            </button>
+            <button type="button" onclick="descargarReporteHistorialPDF()"
+                    class="bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-extrabold px-4 py-2.5 rounded-xl shadow transition text-xs flex items-center gap-1.5 cursor-pointer">
+                <span>📄</span> PDF ReportLab
+            </button>
+            {% if current_user.is_authenticated and current_user.rol == 'Administrador' %}
+            <a href="{{ url_for('sales.descargar_respaldo_db') }}"
+               class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-300/35 font-bold px-4 py-2.5 rounded-xl transition text-xs flex items-center gap-1.5">
+                <span>💾</span> Respaldar BD
+            </a>
+            {% endif %}
+            <button type="button" onclick="limpiarFiltrosHistorial()"
+                    class="bg-white/10 hover:bg-white/15 text-amber-100 border border-amber-200/20 font-bold px-4 py-2.5 rounded-xl transition text-xs flex items-center gap-1.5 cursor-pointer">
+                <span>↺</span> Limpiar Filtros
+            </button>
+        </div>
     </div>
 
-    <!-- SECCIÓN RANKING Y COMISIONES (5% de ventas) -->
-    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><span>🏆</span> Ranking de Personal y Comisiones Generadas</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <!-- PANEL DE FILTROS: FECHA, VENDEDOR, MÉTODO Y BÚSQUEDA -->
+    <div class="hist-glass p-5 rounded-3xl space-y-3">
+        <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200/85">
+                Filtros de Auditoría y Comisiones
+            </span>
+            <span id="contador-resultados-historial" class="text-[11px] font-mono text-stone-300">
+                Mostrando {{ ventas|length if ventas else 0 }} registros
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+                <label for="filtro-fecha-desde" class="block text-[11px] font-semibold text-stone-300 mb-1">
+                    Desde (Fecha):
+                </label>
+                <input type="date" id="filtro-fecha-desde" onchange="filtrarHistorial()"
+                       class="hist-input w-full px-3 py-2 rounded-xl text-xs">
+            </div>
+
+            <div>
+                <label for="filtro-fecha-hasta" class="block text-[11px] font-semibold text-stone-300 mb-1">
+                    Hasta (Fecha):
+                </label>
+                <input type="date" id="filtro-fecha-hasta" onchange="filtrarHistorial()"
+                       class="hist-input w-full px-3 py-2 rounded-xl text-xs">
+            </div>
+
+            <div>
+                <label for="filtro-vendedor" class="block text-[11px] font-semibold text-stone-300 mb-1">
+                    Vendedor / Cajero:
+                </label>
+                <select id="filtro-vendedor" onchange="filtrarHistorial()"
+                        class="hist-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todos los vendedores</option>
+                    {% set vendedores_vistos = [] %}
+                    {% for r in ranking %}
+                        {% if r.cajero and r.cajero not in vendedores_vistos %}
+                            {% set _ = vendedores_vistos.append(r.cajero) %}
+                            <option value="{{ r.cajero|e }}">{{ r.cajero }}</option>
+                        {% endif %}
+                    {% endfor %}
+                    {% if ventas %}
+                        {% for v in ventas %}
+                            {% if v.cajero and v.cajero not in vendedores_vistos %}
+                                {% set _ = vendedores_vistos.append(v.cajero) %}
+                                <option value="{{ v.cajero|e }}">{{ v.cajero }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                </select>
+            </div>
+
+            <div>
+                <label for="filtro-metodo-historial" class="block text-[11px] font-semibold text-stone-300 mb-1">
+                    Método de Pago:
+                </label>
+                <select id="filtro-metodo-historial" onchange="filtrarHistorial()"
+                        class="hist-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todos los métodos</option>
+                    <option value="efectivo">Efectivo</option>
+                    <option value="qr">QR Bancario</option>
+                    <option value="transferencia">Transferencia Bancaria</option>
+                    <option value="tarjeta">Tarjeta de Débito / Crédito</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="filtro-historial" class="block text-[11px] font-semibold text-stone-300 mb-1">
+                    Buscar razón social, CI/NIT, Nº:
+                </label>
+                <input type="text" id="filtro-historial" onkeyup="filtrarHistorial()"
+                       placeholder="Ej. CI/NIT, razón social, #12..."
+                       class="hist-input w-full px-3 py-2 rounded-xl text-xs">
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN RANKING Y COMISIONES (5% DE VENTAS) -->
+    <div class="hist-glass p-6 rounded-3xl space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-200/15 pb-3.5">
+            <h3 class="text-lg font-extrabold text-amber-100 flex items-center gap-2">
+                <span>🏆</span>
+                <span>Ranking de Personal y Comisiones Generadas</span>
+            </h3>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200 bg-amber-500/15 border border-amber-300/25 px-3 py-1 rounded-full">
+                Comisión Base: 5%
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="grid-ranking">
             {% for r in ranking %}
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+            {% set comision_calc = r.comision if r.comision is defined and r.comision is not none else ((r.monto_total|default(0)|float) * 0.05) %}
+            <div class="hist-card tarjeta-ranking p-4 rounded-2xl flex flex-col justify-between"
+                 data-vendedor="{{ (r.cajero or '')|lower }}">
                 <div>
-                    <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-100 text-amber-800">Top Vendedor</span>
-                    <h4 class="font-bold text-base text-slate-900 mt-2">{{ r.cajero }}</h4>
-                    <p class="text-xs text-slate-500 mt-1">Transacciones: <strong>{{ r.total_ventas }}</strong></p>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full {% if loop.first %}bg-amber-400 text-stone-950{% else %}bg-amber-500/15 text-amber-200 border border-amber-300/25{% endif %}">
+                            {% if loop.first %}🥇 Top Vendedor{% else %}#{{ loop.index }} Vendedor{% endif %}
+                        </span>
+                        <span class="text-[11px] font-mono text-stone-400">
+                            {{ r.total_ventas }} notas
+                        </span>
+                    </div>
+                    <h4 class="font-extrabold text-base text-white mt-2.5">{{ r.cajero }}</h4>
+                    <p class="text-xs text-stone-300/80 mt-0.5">
+                        Transacciones realizadas: <strong class="text-amber-200">{{ r.total_ventas }}</strong>
+                    </p>
                 </div>
-                <div class="mt-4 pt-3 border-t flex justify-between items-center text-xs">
+
+                <div class="mt-4 pt-3 border-t border-amber-200/15 flex justify-between items-center text-xs gap-2">
                     <div>
-                        <span class="text-slate-400 block">Ventas Totales</span>
-                        <span class="font-bold text-slate-800">${{ "%.2f"|format(r.monto_total) }}</span>
+                        <span class="text-stone-400 block text-[11px]">Ventas Totales</span>
+                        <span class="font-bold text-white text-sm">{{ moneda }} {{ "{:,.2f}".format(r.monto_total|default(0)|float) }}</span>
                     </div>
                     <div class="text-right">
-                        <span class="text-emerald-600 block font-semibold">Comisión (5%)</span>
-                        <span class="font-bold text-emerald-700 text-sm">${{ "%.2f"|format(r.comision) }}</span>
+                        <span class="text-emerald-300 block font-semibold text-[11px]">Comisión (5%)</span>
+                        <span class="font-extrabold text-emerald-300 text-sm">{{ moneda }} {{ "{:,.2f}".format(comision_calc|float) }}</span>
                     </div>
                 </div>
             </div>
             {% else %}
-            <p class="col-span-full text-center text-slate-400 italic py-4">Aún no hay registros de ventas para calcular comisiones.</p>
+            <div class="col-span-full bg-stone-950/45 border border-dashed border-amber-200/20 rounded-2xl p-6 text-center">
+                <p class="text-stone-400 italic text-xs sm:text-sm">
+                    Aún no hay registros de ventas para calcular comisiones.
+                </p>
+            </div>
             {% endfor %}
         </div>
     </div>
 
     <!-- TABLA DE HISTORIAL DETALLADO -->
-    <div class="bg-white p-6 rounded-xl shadow-md border border-slate-200">
-        <h3 class="text-lg font-bold text-slate-800 mb-4">Registro de Transacciones</h3>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm border-collapse">
+    <div class="hist-glass p-6 rounded-3xl space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-200/15 pb-3.5">
+            <h3 class="text-lg font-extrabold text-amber-100">Registro de Transacciones</h3>
+            <div class="text-xs text-stone-300 font-semibold">
+                Total Filtrado: <span id="total-filtrado-historial" class="text-emerald-300 font-extrabold text-sm">{{ moneda }} 0.00</span>
+                <span class="text-stone-500 mx-1">|</span>
+                Comisión (5%): <span id="comision-filtrada-historial" class="text-amber-300 font-extrabold text-sm">{{ moneda }} 0.00</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-amber-200/15">
+            <table class="w-full text-left text-xs sm:text-sm border-collapse" id="tabla-historial">
                 <thead>
-                    <tr class="bg-slate-100 text-slate-600 uppercase text-xs">
-                        <th class="p-3 border">Nº Venta</th>
-                        <th class="p-3 border">Fecha y Hora</th>
-                        <th class="p-3 border">Cajero Responsable</th>
-                        <th class="p-3 border">Método de Pago</th>
-                        <th class="p-3 border">Total Cobrado</th>
+                    <tr class="bg-stone-950/65 text-amber-200/85 uppercase text-[11px] font-bold tracking-wider border-b border-amber-200/15">
+                        <th class="p-3.5">Nº Venta</th>
+                        <th class="p-3.5">Fecha y Hora</th>
+                        <th class="p-3.5">Razón Social / Cliente</th>
+                        <th class="p-3.5">CI / NIT</th>
+                        <th class="p-3.5">Vendedor / Cajero</th>
+                        <th class="p-3.5">Método de Pago</th>
+                        <th class="p-3.5 text-right">Total Cobrado</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-amber-200/10 text-stone-200" id="cuerpo-historial">
                     {% if ventas %}
                         {% for v in ventas %}
-                        <tr class="hover:bg-slate-50 transition border-b">
-                            <td class="p-3 font-mono font-bold text-slate-700">#{{ v.id }}</td>
-                            <td class="p-3 text-slate-600">{{ v.fecha }}</td>
-                            <td class="p-3 font-semibold text-slate-800">{{ v.cajero }}</td>
-                            <td class="p-3"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-xs font-semibold">{{ v.metodo_pago }}</span></td>
-                            <td class="p-3 font-bold text-emerald-600">${{ "%.2f"|format(v.total) }}</td>
+                        {% set monto_v = v.total|default(0)|float %}
+                        {% set raw_razon = (v.cliente_nombre if v.cliente_nombre is defined and v.cliente_nombre else (v.nombre_razon_social if v.nombre_razon_social is defined and v.nombre_razon_social else (v.cliente.nombre_razon_social if v.cliente is defined and v.cliente and v.cliente.nombre_razon_social else '')))|string|trim %}
+                        {% set cli_razon = raw_razon if raw_razon and raw_razon|lower != 'consumidor final' else 'S/N' %}
+                        {% set raw_doc = (v.cliente_nit if v.cliente_nit is defined and v.cliente_nit else (v.ci_nit if v.ci_nit is defined and v.ci_nit else (v.cliente.ci_nit if v.cliente is defined and v.cliente and v.cliente.ci_nit else '')))|string|trim %}
+                        {% set cli_ci_nit = raw_doc if raw_doc else '0' %}
+                        <tr class="hist-row fila-historial"
+                            data-id="{{ v.id }}"
+                            data-fecha="{{ v.fecha or '' }}"
+                            data-cliente-nombre="{{ cli_razon|e }}"
+                            data-cliente-doc="{{ cli_ci_nit|e }}"
+                            data-vendedor="{{ (v.cajero or '')|lower }}"
+                            data-vendedor-raw="{{ v.cajero or '' }}"
+                            data-metodo="{{ (v.metodo_pago or '')|lower }}"
+                            data-metodo-raw="{{ v.metodo_pago or '' }}"
+                            data-monto="{{ '%.2f'|format(monto_v) }}"
+                            data-texto="{{ (v.id|string ~ ' ' ~ (v.fecha or '') ~ ' ' ~ cli_razon ~ ' ' ~ cli_ci_nit ~ ' ' ~ (v.cajero or '') ~ ' ' ~ (v.metodo_pago or ''))|lower }}">
+                            <td class="p-3.5 font-mono font-bold text-amber-200">#{{ v.id }}</td>
+                            <td class="p-3.5 text-stone-300">{{ v.fecha }}</td>
+                            <td class="p-3.5 font-semibold text-white">{{ cli_razon }}</td>
+                            <td class="p-3.5 font-mono text-amber-200/90">{{ cli_ci_nit }}</td>
+                            <td class="p-3.5 font-semibold text-stone-200">{{ v.cajero }}</td>
+                            <td class="p-3.5">
+                                <span class="bg-amber-500/15 text-amber-200 border border-amber-300/25 px-2.5 py-1 rounded-full text-[11px] font-bold">
+                                    {{ v.metodo_pago }}
+                                </span>
+                            </td>
+                            <td class="p-3.5 text-right font-extrabold text-emerald-300">
+                                {{ moneda }} {{ "{:,.2f}".format(monto_v) }}
+                            </td>
                         </tr>
                         {% endfor %}
                     {% else %}
-                        <tr><td colspan="5" class="p-6 text-center text-slate-400 italic">No hay transacciones registradas.</td></tr>
+                        <tr id="fila-vacia-historial">
+                            <td colspan="7" class="p-8 text-center text-stone-400 italic">
+                                No hay transacciones registradas.
+                            </td>
+                        </tr>
                     {% endif %}
                 </tbody>
             </table>
         </div>
     </div>
+
 </div>
+
+<!-- MODAL DE REPORTE EJECUTIVO -->
+<div id="modal-reporte-historial" class="fixed inset-0 bg-stone-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="hist-modal rounded-3xl max-w-5xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto text-stone-100">
+        <div class="flex flex-wrap justify-between items-center gap-3 border-b border-amber-200/15 pb-4">
+            <div>
+                <h3 class="text-lg font-extrabold text-amber-100">📑 Reporte Ejecutivo de Ventas y Comisiones</h3>
+                <p id="reporte-subtitulo-filtros" class="text-xs text-stone-300/80 mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="descargarReporteHistorialPDF()"
+                        class="bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-extrabold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
+                    📄 Descargar PDF (ReportLab)
+                </button>
+                <button type="button" onclick="cerrarModalReporte()"
+                        class="bg-white/10 hover:bg-white/20 text-stone-200 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">
+                    ✕ Cerrar
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-stone-950/65 border border-amber-200/15 rounded-2xl p-5 space-y-4 text-xs">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-dashed border-amber-200/20 pb-3 gap-2">
+                <div>
+                    <h4 class="font-extrabold text-base text-amber-100">
+                        {{ config_global.get('nombre_comercio', config_global.get('nombre_empresa', 'Calzados Elegancia')) if config_global else 'Calzados Elegancia' }}
+                    </h4>
+                    <p class="text-[11px] text-stone-400">
+                        NIT: {{ config_global.get('nit', config_global.get('nit_ruc', '1029384019')) if config_global else '1029384019' }} • Auditoría de Razón Social, CI/NIT y Comisiones (5%)
+                    </p>
+                </div>
+                <div id="reporte-fecha-emision" class="text-[11px] font-mono text-amber-200/85"></div>
+            </div>
+
+            <div id="reporte-resumen-kpi" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+            <div class="overflow-x-auto rounded-xl border border-amber-200/15">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-stone-900/90 text-amber-200 uppercase text-[10px] font-bold border-b border-amber-200/15">
+                            <th class="p-2.5">Nº Venta</th>
+                            <th class="p-2.5">Fecha y Hora</th>
+                            <th class="p-2.5">Razón Social / Cliente</th>
+                            <th class="p-2.5">CI / NIT</th>
+                            <th class="p-2.5">Vendedor</th>
+                            <th class="p-2.5">Método</th>
+                            <th class="p-2.5 text-right">Total</th>
+                            <th class="p-2.5 text-right">Comisión (5%)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reporte-cuerpo-tabla" class="divide-y divide-amber-200/10"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const MONEDA_HIST = "{{ moneda }}";
+
+function fmtMoneda(val) {
+    const num = Number(val || 0);
+    return `${MONEDA_HIST} ${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function extraerFechaISO(textoFecha) {
+    if (!textoFecha) return '';
+    const str = textoFecha.trim();
+
+    let m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (m) {
+        return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    }
+
+    m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (m) {
+        return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    }
+
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+        const yyyy = parsed.getFullYear();
+        const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+        const dd = String(parsed.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+    return '';
+}
+
+function obtenerFilasVisibles() {
+    const filas = Array.from(document.querySelectorAll('#cuerpo-historial .fila-historial'));
+    return filas.filter(f => f.style.display !== 'none');
+}
+
+function filtrarHistorial() {
+    const desde = document.getElementById('filtro-fecha-desde')?.value || '';
+    const hasta = document.getElementById('filtro-fecha-hasta')?.value || '';
+    const vendedor = (document.getElementById('filtro-vendedor')?.value || '').trim().toLowerCase();
+    const metodo = (document.getElementById('filtro-metodo-historial')?.value || '').trim().toLowerCase();
+    const texto = (document.getElementById('filtro-historial')?.value || '').trim().toLowerCase();
+
+    const filas = document.querySelectorAll('#cuerpo-historial .fila-historial');
+    let visiblesCount = 0;
+    let sumaTotal = 0;
+
+    filas.forEach(fila => {
+        const fFechaISO = extraerFechaISO(fila.dataset.fecha || '');
+        const fVendedor = (fila.dataset.vendedor || '').trim().toLowerCase();
+        const fMetodo = (fila.dataset.metodo || '').trim().toLowerCase();
+        const fTexto = (fila.dataset.texto || '').trim().toLowerCase();
+        const monto = parseFloat(fila.dataset.monto || '0') || 0;
+
+        let okFecha = true;
+        if (desde && (!fFechaISO || fFechaISO < desde)) okFecha = false;
+        if (hasta && (!fFechaISO || fFechaISO > hasta)) okFecha = false;
+
+        const okVendedor = !vendedor || fVendedor === vendedor || fVendedor.includes(vendedor);
+        const okMetodo = !metodo || fMetodo.includes(metodo);
+        const okTexto = !texto || fTexto.includes(texto);
+
+        const visible = okFecha && okVendedor && okMetodo && okTexto;
+        fila.style.display = visible ? '' : 'none';
+
+        if (visible) {
+            visiblesCount++;
+            sumaTotal += monto;
+        }
+    });
+
+    const tarjetasRanking = document.querySelectorAll('#grid-ranking .tarjeta-ranking');
+    tarjetasRanking.forEach(card => {
+        const cVend = (card.dataset.vendedor || '').trim().toLowerCase();
+        card.style.display = (!vendedor || cVend === vendedor || cVend.includes(vendedor)) ? '' : 'none';
+    });
+
+    const comisionTotal = sumaTotal * 0.05;
+    const elContador = document.getElementById('contador-resultados-historial');
+    const elTotal = document.getElementById('total-filtrado-historial');
+    const elComision = document.getElementById('comision-filtrada-historial');
+
+    if (elContador) elContador.textContent = `Mostrando ${visiblesCount} registros`;
+    if (elTotal) elTotal.textContent = fmtMoneda(sumaTotal);
+    if (elComision) elComision.textContent = fmtMoneda(comisionTotal);
+}
+
+function limpiarFiltrosHistorial() {
+    document.getElementById('filtro-fecha-desde').value = '';
+    document.getElementById('filtro-fecha-hasta').value = '';
+    document.getElementById('filtro-vendedor').value = '';
+    document.getElementById('filtro-metodo-historial').value = '';
+    document.getElementById('filtro-historial').value = '';
+    filtrarHistorial();
+}
+
+function generarReporteFiltrado() {
+    const visibles = obtenerFilasVisibles();
+    const desde = document.getElementById('filtro-fecha-desde')?.value || 'Inicio';
+    const hasta = document.getElementById('filtro-fecha-hasta')?.value || 'Actualidad';
+    const vendedorSel = document.getElementById('filtro-vendedor')?.value || 'Todos los vendedores';
+    const metodoSel = document.getElementById('filtro-metodo-historial')?.value || 'Todos';
+
+    let totalVentas = 0;
+    let filasHtml = '';
+
+    if (visibles.length === 0) {
+        filasHtml = `
+            <tr>
+                <td colspan="8" class="p-6 text-center text-stone-400 italic">
+                    No hay transacciones que coincidan con los filtros seleccionados.
+                </td>
+            </tr>
+        `;
+    } else {
+        visibles.forEach(f => {
+            const id = f.dataset.id || '';
+            const fecha = f.dataset.fecha || '';
+            const cliNombre = f.dataset.clienteNombre || 'S/N';
+            const cliDoc = f.dataset.clienteDoc || '0';
+            const vendedor = f.dataset.vendedorRaw || '';
+            const metodo = f.dataset.metodoRaw || '';
+            const monto = parseFloat(f.dataset.monto || '0') || 0;
+            const comision = monto * 0.05;
+            totalVentas += monto;
+
+            filasHtml += `
+                <tr>
+                    <td class="p-2.5 font-mono font-bold text-amber-200">#${id}</td>
+                    <td class="p-2.5 text-stone-300">${fecha}</td>
+                    <td class="p-2.5 text-white font-semibold">${cliNombre}</td>
+                    <td class="p-2.5 font-mono text-amber-200/85">${cliDoc}</td>
+                    <td class="p-2.5 text-stone-200">${vendedor}</td>
+                    <td class="p-2.5 text-amber-200">${metodo}</td>
+                    <td class="p-2.5 text-right font-bold text-emerald-300">${fmtMoneda(monto)}</td>
+                    <td class="p-2.5 text-right font-bold text-amber-300">${fmtMoneda(comision)}</td>
+                </tr>
+            `;
+        });
+    }
+
+    const totalComision = totalVentas * 0.05;
+
+    document.getElementById('reporte-subtitulo-filtros').textContent =
+        `Vendedor: ${vendedorSel} • Rango: ${desde} a ${hasta} • Método: ${metodoSel}`;
+    document.getElementById('reporte-fecha-emision').textContent =
+        `Emitido: ${new Date().toLocaleString()}`;
+
+    document.getElementById('reporte-resumen-kpi').innerHTML = `
+        <div class="bg-stone-900/80 border border-amber-200/15 rounded-xl p-3">
+            <span class="text-[10px] uppercase text-stone-400 block">Transacciones</span>
+            <span class="text-base font-extrabold text-white">${visibles.length}</span>
+        </div>
+        <div class="bg-stone-900/80 border border-amber-200/15 rounded-xl p-3">
+            <span class="text-[10px] uppercase text-stone-400 block">Total Vendido</span>
+            <span class="text-base font-extrabold text-emerald-300">${fmtMoneda(totalVentas)}</span>
+        </div>
+        <div class="bg-stone-900/80 border border-amber-200/15 rounded-xl p-3">
+            <span class="text-[10px] uppercase text-stone-400 block">Total Comisiones (5%)</span>
+            <span class="text-base font-extrabold text-amber-300">${fmtMoneda(totalComision)}</span>
+        </div>
+    `;
+
+    document.getElementById('reporte-cuerpo-tabla').innerHTML = filasHtml;
+    document.getElementById('modal-reporte-historial').classList.remove('hidden');
+}
+
+function cerrarModalReporte() {
+    document.getElementById('modal-reporte-historial').classList.add('hidden');
+}
+
+function descargarReporteHistorialPDF() {
+    const params = new URLSearchParams();
+    const desde = document.getElementById('filtro-fecha-desde')?.value || '';
+    const hasta = document.getElementById('filtro-fecha-hasta')?.value || '';
+    const vendedor = document.getElementById('filtro-vendedor')?.value || '';
+    const metodo = document.getElementById('filtro-metodo-historial')?.value || '';
+    const q = document.getElementById('filtro-historial')?.value || '';
+
+    if (desde) params.set('desde', desde);
+    if (hasta) params.set('hasta', hasta);
+    if (vendedor) params.set('vendedor', vendedor);
+    if (metodo) params.set('metodo', metodo);
+    if (q) params.set('q', q);
+
+    const qs = params.toString();
+    window.open(`/api/historial/pdf${qs ? '?' + qs : ''}`, '_blank');
+}
+
+filtrarHistorial();
+</script>
 {% endblock %}

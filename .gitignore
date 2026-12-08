@@ -1,8 +1,7 @@
 # --- Python & Entornos Virtuales ---
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
 .Python
 env/
 venv/
@@ -14,7 +13,7 @@ venv.bak/
 *.db
 *.sqlite
 *.sqlite3
-instance/
+instance/backups/
 
 # --- Variables de Entorno y Configuración Sensible ---
 .env
@@ -46,3 +45,9 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 *.log
+
+# --- Scripts y gráficos auxiliares ---
+contar_tablas.py
+ver_grafico_vscode.py
+esquema_bd.svg
+diagrama_bd.*

@@ -3,93 +3,204 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ config_global.get('nombre_empresa', 'Calzados Elegancia') }}{% endblock %}</title>
+    <title>{% block title %}{{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Librería para descarga directa de PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
         body {
-            {% if config_global.get('tipo_fondo') == 'imagen' and config_global.get('imagen_fondo_url') %}
-                background-image:url("{{ url_for('static', filename=config_global.get('imagen_fondo_url')) }}") !important;
-                background-size:cover !important;
-                background-position:center !important;
-                background-attachment:fixed !important;
-                background-repeat:no-repeat !important;
+            {% if config_global and config_global.get('tipo_fondo') == 'imagen' and config_global.get('imagen_fondo_url') %}
+                background-image: url("{{ url_for('static', filename=config_global.get('imagen_fondo_url')) }}") !important;
+                background-size: cover !important;
+                background-position: center !important;
+                background-attachment: fixed !important;
+                background-repeat: no-repeat !important;
+                background-color: #120c08 !important;
             {% else %}
-                background-color: {{ config_global.get('color_fondo_pos', '#f8fafc') }} !important;
+                background-color: {{ config_global.get('color_fondo_pos', '#120c08') if config_global else '#120c08' }} !important;
             {% endif %}
+        }
+
+        .nav-floating-shell {
+            background:
+                radial-gradient(650px circle at 50% 0%, rgba(251, 191, 36, 0.14), transparent 65%),
+                rgba(20, 14, 10, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            box-shadow:
+                0 22px 50px -12px rgba(0, 0, 0, 0.88),
+                0 0 28px -8px rgba(245, 158, 11, 0.16),
+                inset 0 1px 0 0 rgba(254, 243, 199, 0.18);
+        }
+
+        .nav-module-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(251, 191, 36, 0.14);
+            color: #e7e5e4;
+            transition:
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.22s ease,
+                border-color 0.22s ease,
+                box-shadow 0.24s ease,
+                color 0.22s ease;
+        }
+
+        .nav-module-btn:hover {
+            transform: translateY(-2px) scale(1.08);
+            background: rgba(251, 191, 36, 0.15);
+            border-color: rgba(251, 191, 36, 0.6);
+            color: #fef3c7;
+            box-shadow: 0 12px 24px -6px rgba(245, 158, 11, 0.35);
+        }
+
+        .nav-module-btn.is-active {
+            background: rgba(245, 158, 11, 0.18);
+            border-color: rgba(251, 191, 36, 0.55);
+            color: #fde68a;
+            box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.18), 0 6px 16px -4px rgba(245, 158, 11, 0.25);
+        }
+
+        .nav-module-btn.is-active:hover {
+            transform: translateY(-2px) scale(1.08);
+        }
+
+        .nav-config-btn {
+            transition:
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.24s ease,
+                filter 0.22s ease;
+        }
+
+        .nav-config-btn:hover {
+            transform: translateY(-2px) scale(1.08);
+            box-shadow: 0 14px 28px -6px rgba(245, 158, 11, 0.48);
+        }
+
+        .nav-logout-btn {
+            background: rgba(28, 20, 15, 0.7);
+            border: 1px solid rgba(251, 191, 36, 0.18);
+            transition:
+                transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.22s ease;
+        }
+
+        .nav-logout-btn:hover {
+            transform: translateY(-2px) scale(1.06);
+            background: rgba(225, 29, 72, 0.88);
+            border-color: rgba(251, 113, 133, 0.7);
+            color: #ffffff;
+            box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.45);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .nav-module-btn,
+            .nav-module-btn:hover,
+            .nav-config-btn,
+            .nav-config-btn:hover,
+            .nav-logout-btn,
+            .nav-logout-btn:hover {
+                transform: none;
+                transition: none;
+            }
         }
     </style>
 </head>
-<body class="font-sans antialiased text-slate-800 min-h-screen flex flex-col">
+<body class="font-sans antialiased text-stone-100 min-h-screen flex flex-col">
 
-    <!-- NAV BAR SUPERIOR CORPORATIVO -->
-    <nav class="bg-slate-950 text-white shadow-lg border-b border-slate-800/80 sticky top-0 z-50 backdrop-blur-md bg-opacity-95">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-20">
-                
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-xl shadow-inner">
-                    
-                    </div>
-                    <div>
-                        <span class="font-extrabold text-base tracking-wide text-white block">{{ config_global.get('nombre_empresa', 'Calzados Elegancia') }}</span>
-                        <span class="text-[10px] text-amber-400 font-mono tracking-widest uppercase block">NIT: {{ config_global.get('nit_ruc', '1029384019') }}</span>
-                    </div>
-                </div>
+    <!-- NAV BAR SUPERIOR FLOTANTE INTERACTIVO (SIN ÍCONO DE ZAPATO) -->
+    <header class="sticky top-3 z-50 px-3 sm:px-6 lg:px-8">
+        <nav aria-label="Navegación principal"
+             class="nav-floating-shell max-w-7xl mx-auto rounded-2xl px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 overflow-x-auto">
 
-                <div class="hidden md:flex items-center gap-1.5 text-xs font-semibold">
-                    <a href="{{ url_for('inv.dashboard') }}" class="nav-link px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 hover:bg-slate-800/80 hover:text-amber-400 text-slate-300 group">
-                        <span class="text-sm group-hover:scale-110 transition-transform">🏠</span> Principal
-                    </a>
-                    <a href="{{ url_for('inv.vista_inventario') }}" class="nav-link px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 hover:bg-slate-800/80 hover:text-amber-400 text-slate-300 group">
-                        <span class="text-sm group-hover:scale-110 transition-transform">📦</span> Inventario
-                    </a>
-                    <a href="{{ url_for('sales.vista_ventas') }}" class="nav-link px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 hover:bg-slate-800/80 hover:text-amber-400 text-slate-300 group">
-                        <span class="text-sm group-hover:scale-110 transition-transform">🛒</span> Ventas <span class="text-[10px] bg-slate-800 text-amber-400 px-1.5 py-0.5 rounded border border-slate-700">POS</span>
-                    </a>
-                    <a href="{{ url_for('sales.vista_historial') }}" class="nav-link px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 hover:bg-slate-800/80 hover:text-amber-400 text-slate-300 group">
-                        <span class="text-sm group-hover:scale-110 transition-transform">📊</span> Historial
-                    </a>
-                    
-                    {% if current_user.is_authenticated and current_user.rol == 'Administrador' %}
-                    <a href="{{ url_for('auth.vista_usuarios') }}" class="nav-link px-3.5 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 hover:bg-slate-800/80 hover:text-amber-400 text-slate-300 group">
-                        <span class="text-sm group-hover:scale-110 transition-transform">👥</span> Usuarios
-                    </a>
-                    <a href="{{ url_for('settings.vista_configuracion') }}" class="nav-link px-4 py-2 rounded-xl transition-all duration-300 flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white shadow-md shadow-amber-600/20 border border-amber-400/30 font-bold ml-1 group">
-                        <span class="text-sm group-hover:rotate-90 transition-transform duration-300">⚙️</span> Configuración
-                    </a>
-                    {% endif %}
-                </div>
+            <!-- MARCA SIN ÍCONO -->
+            <a href="{{ url_for('inv.dashboard') }}"
+               class="flex flex-col justify-center shrink-0 pr-2 transition-transform duration-200 hover:scale-[1.03]">
+                <span class="font-extrabold text-base sm:text-lg tracking-wide text-amber-100 hover:text-amber-300 transition leading-tight">
+                    {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}
+                </span>
+                <span class="text-[10px] text-amber-400 font-mono tracking-widest uppercase mt-0.5 leading-tight">
+                    NIT: {{ config_global.get('nit_ruc', '1029384019') if config_global else '1029384019' }}
+                </span>
+            </a>
 
-                <div class="flex items-center gap-4">
-                    {% if current_user.is_authenticated %}
-                    <div class="text-right text-xs hidden sm:block">
-                        <span class="block font-bold text-slate-200">{{ current_user.nombre }}</span>
-                        <span class="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/20 font-semibold">{{ current_user.rol }}</span>
-                    </div>
-                    <a href="{{ url_for('auth.logout') }}" class="bg-slate-900 hover:bg-red-600/90 text-slate-300 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-200 border border-slate-800 hover:border-red-500 shadow-sm flex items-center gap-1.5">
-                        <span>🚪</span> <span class="hidden sm:inline">Salir</span>
-                    </a>
-                    {% endif %}
-                </div>
+            <!-- MÓDULOS INTERACTIVOS FLOTANTES -->
+            <div class="hidden md:flex items-center gap-2 text-xs font-semibold shrink-0">
+                <a href="{{ url_for('inv.dashboard') }}"
+                   class="nav-module-btn nav-link px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap group">
+                    <span class="text-sm group-hover:scale-125 transition-transform duration-200">🏠</span>
+                    <span>Principal</span>
+                </a>
 
+                <a href="{{ url_for('inv.vista_inventario') }}"
+                   class="nav-module-btn nav-link px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap group">
+                    <span class="text-sm group-hover:scale-125 transition-transform duration-200">📦</span>
+                    <span>Inventario</span>
+                </a>
+
+                <a href="{{ url_for('sales.vista_ventas') }}"
+                   class="nav-module-btn nav-link px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap text-amber-200 group">
+                    <span class="text-sm group-hover:scale-125 transition-transform duration-200">🛒</span>
+                    <span>Ventas</span>
+                    <span class="text-[10px] bg-amber-500/15 text-amber-300 px-1.5 py-0.5 rounded-md border border-amber-300/30 font-bold">
+                        POS
+                    </span>
+                </a>
+
+                <a href="{{ url_for('sales.vista_historial') }}"
+                   class="nav-module-btn nav-link px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap group">
+                    <span class="text-sm group-hover:scale-125 transition-transform duration-200">📊</span>
+                    <span>Historial</span>
+                </a>
+
+                {% if current_user.is_authenticated and current_user.rol == 'Administrador' %}
+                <a href="{{ url_for('auth.vista_usuarios') }}"
+                   class="nav-module-btn nav-link px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap group">
+                    <span class="text-sm group-hover:scale-125 transition-transform duration-200">👥</span>
+                    <span>Usuarios</span>
+                </a>
+
+                <a href="{{ url_for('settings.vista_configuracion') }}"
+                   class="nav-config-btn nav-link px-4 py-2 rounded-xl flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 shadow-md shadow-amber-600/25 border border-amber-300/35 font-extrabold ml-1 whitespace-nowrap group">
+                    <span class="text-sm group-hover:rotate-90 transition-transform duration-300">⚙️</span>
+                    <span>Configuración</span>
+                </a>
+                {% endif %}
             </div>
-        </div>
-    </nav>
+
+            <!-- USUARIO Y SALIR -->
+            <div class="flex items-center gap-3 shrink-0">
+                {% if current_user.is_authenticated %}
+                <div class="text-right text-xs hidden sm:block">
+                    <span class="block font-bold text-stone-100">{{ current_user.nombre }}</span>
+                    <span class="text-[10px] bg-amber-500/15 text-amber-300 px-2 py-0.5 rounded-full border border-amber-300/25 font-semibold">
+                        {{ current_user.rol }}
+                    </span>
+                </div>
+                <a href="{{ url_for('auth.logout') }}"
+                   class="nav-logout-btn px-3.5 py-2 rounded-xl text-xs font-bold text-stone-200 flex items-center gap-1.5 whitespace-nowrap">
+                    <span>🚪</span>
+                    <span class="hidden sm:inline">Salir</span>
+                </a>
+                {% endif %}
+            </div>
+
+        </nav>
+    </header>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
+        document.addEventListener("DOMContentLoaded", function () {
             const currentPath = window.location.pathname;
             const links = document.querySelectorAll('.nav-link');
-            
+
             links.forEach(link => {
                 if (link.getAttribute('href') === currentPath) {
-                    link.classList.remove('text-slate-300', 'hover:bg-slate-800/80', 'hover:text-amber-400');
-                    if(link.classList.contains('bg-gradient-to-r')) {
-                        link.classList.add('ring-2', 'ring-white/50', 'scale-105');
+                    if (link.classList.contains('bg-gradient-to-r')) {
+                        link.classList.add('ring-2', 'ring-amber-200/70');
                     } else {
-                        link.classList.add('bg-slate-800', 'text-amber-400', 'shadow-inner', 'border', 'border-slate-700/60');
+                        link.classList.add('is-active');
                     }
                 }
             });

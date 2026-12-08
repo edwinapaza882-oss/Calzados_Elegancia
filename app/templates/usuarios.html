@@ -1,43 +1,104 @@
 {% extends 'base.html' %}
-{% block title %}Gestión de Usuarios - Calzados Elegancia{% endblock %}
+{% block title %}Gestión de Usuarios - {{ config_global.get('nombre_empresa', 'Calzados Elegancia') if config_global else 'Calzados Elegancia' }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Encabezado -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <h1 class="text-xl font-extrabold text-slate-900">Gestión de Usuarios y Accesos</h1>
-        <p class="text-xs text-slate-500">Panel de control corporativo de cuentas del personal, roles de seguridad, avatares y estados de conexión.</p>
+<style>
+    .usr-glass {
+        background: rgba(24, 17, 13, 0.56);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border: 1px solid rgba(212, 175, 55, 0.24);
+        box-shadow: 0 20px 45px -15px rgba(10, 6, 4, 0.72);
+        transition: all 0.25s ease;
+    }
+    .usr-glass:hover {
+        border-color: rgba(251, 191, 36, 0.42);
+    }
+    .usr-row {
+        transition: background-color 0.2s ease;
+    }
+    .usr-row:hover {
+        background: rgba(217, 119, 6, 0.11);
+    }
+    .usr-input {
+        background: rgba(18, 13, 10, 0.72);
+        border: 1px solid rgba(212, 175, 55, 0.25);
+        color: #f5f5f4;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .usr-input::placeholder {
+        color: #a8a29e;
+    }
+    .usr-input:focus {
+        outline: none;
+        border-color: rgba(251, 191, 36, 0.72);
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+    .usr-modal {
+        background: rgba(24, 17, 13, 0.94);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(212, 175, 55, 0.34);
+        box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.9);
+    }
+</style>
+
+<div class="relative z-10 space-y-6 pb-12 text-stone-100">
+
+    <!-- ENCABEZADO -->
+    <div class="usr-glass p-6 rounded-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 bg-amber-500/15 border border-amber-300/30 rounded-2xl flex items-center justify-center text-2xl text-amber-300 shrink-0 shadow-inner">
+                👥
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-amber-100 tracking-tight drop-shadow">
+                    Gestión de Usuarios y Accesos
+                </h1>
+                <p class="text-xs text-stone-300/85 mt-0.5">
+                    Panel de control corporativo de cuentas del personal, roles de seguridad, avatares y estados de conexión.
+                </p>
+            </div>
+        </div>
     </div>
 
     <!-- CONTENEDOR DE DOS COLUMNAS -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
         <!-- COLUMNA IZQUIERDA: FORMULARIO DE REGISTRO -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4 sticky top-20">
-            <div class="border-b pb-3">
-                <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">👤 Registrar Nuevo Usuario</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Cree una cuenta para operadores, almacén o administradores.</p>
+        <div class="usr-glass p-6 rounded-3xl space-y-4 sticky top-20">
+            <div class="border-b border-amber-200/15 pb-3">
+                <h3 class="font-extrabold text-base text-amber-100 flex items-center gap-2">
+                    <span>👤</span>
+                    <span>Registrar Nuevo Usuario</span>
+                </h3>
+                <p class="text-[11px] text-stone-300/80 mt-0.5">
+                    Cree una cuenta para operadores, almacén o administradores.
+                </p>
             </div>
 
             <form id="form-registrar-usuario" onsubmit="enviarRegistroUsuario(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Nombre Completo</label>
-                    <input type="text" name="nombre" required placeholder="Ej. Juan Pérez" class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Nombre Completo</label>
+                    <input type="text" name="nombre" required placeholder="Ej. Juan Pérez"
+                           class="usr-input w-full p-2.5 rounded-xl">
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Correo Electrónico / Usuario</label>
-                    <input type="email" name="email" required placeholder="correo@calzadoselegancia.com" class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Correo Electrónico / Usuario</label>
+                    <input type="email" name="email" required placeholder="correo@calzadoselegancia.com"
+                           class="usr-input w-full p-2.5 rounded-xl">
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Contraseña</label>
-                    <input type="password" name="password" required placeholder="••••••••" class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Contraseña</label>
+                    <input type="password" name="password" required placeholder="••••••••"
+                           class="usr-input w-full p-2.5 rounded-xl">
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Rol en el Sistema</label>
-                    <select name="rol" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500 font-medium">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Rol en el Sistema</label>
+                    <select name="rol" class="usr-input w-full p-2.5 rounded-xl font-semibold">
                         <option value="Administrador">👑 Administrador</option>
                         <option value="Almacen">📦 Almacén</option>
                         <option value="Vendedor">🛒 Vendedor</option>
@@ -45,70 +106,80 @@
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Fotografía de Perfil</label>
-                    <input type="file" name="foto" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 text-slate-500 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                    <label class="block font-semibold text-amber-200/85 mb-1">Fotografía de Perfil</label>
+                    <input type="file" name="foto" accept="image/*"
+                           class="usr-input w-full p-2 rounded-xl text-stone-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-stone-950 hover:file:bg-amber-400">
                 </div>
 
-                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl transition shadow-md text-xs flex items-center justify-center gap-1.5 mt-2">
+                <button type="submit"
+                        class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold py-3 rounded-xl transition shadow-lg shadow-amber-600/20 text-xs flex items-center justify-center gap-1.5 mt-2 cursor-pointer">
                     <span>➕</span> Guardar y Crear Usuario
                 </button>
             </form>
         </div>
 
         <!-- COLUMNA DERECHA: TABLA DE PERSONAL REGISTRADO (CRUD) -->
-        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
-                <h3 class="font-bold text-slate-800 text-sm">Personal Registrado</h3>
-                <span class="text-xs font-mono text-slate-500">Total cuentas: {{ usuarios|length }}</span>
+        <div class="lg:col-span-2 usr-glass rounded-3xl overflow-hidden">
+            <div class="p-4 bg-stone-950/55 border-b border-amber-200/15 flex justify-between items-center">
+                <h3 class="font-extrabold text-amber-100 text-sm">Personal Registrado</h3>
+                <span class="text-xs font-mono text-amber-200/80 bg-stone-950/60 px-2.5 py-1 rounded-lg border border-amber-200/15">
+                    Total cuentas: {{ usuarios|length }}
+                </span>
             </div>
 
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
-                        <tr class="text-slate-400 uppercase tracking-wider border-b text-[10px] bg-slate-50/50">
+                        <tr class="text-amber-200/80 uppercase tracking-wider border-b border-amber-200/15 text-[10px] font-mono bg-stone-950/45">
                             <th class="p-3.5">Colaborador</th>
                             <th class="p-3.5">Rol Asignado</th>
                             <th class="p-3.5">Estado</th>
                             <th class="p-3.5 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-amber-200/10 text-stone-200">
                         {% if usuarios %}
                             {% for u in usuarios %}
-                            <tr class="hover:bg-slate-50/80 transition">
+                            <tr class="usr-row">
                                 <td class="p-3.5 flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0 shadow-inner flex items-center justify-center">
-                                        <img src="{{ url_for('static', filename=u.foto if u.foto else 'img/default-user.png') }}" alt="Avatar" class="w-full h-full object-cover">
+                                    <div class="w-10 h-10 rounded-full overflow-hidden bg-stone-950/75 border border-amber-200/25 shrink-0 shadow-inner flex items-center justify-center">
+                                        <img src="{{ url_for('static', filename=u.foto if u.foto else 'img/default-user.png') }}"
+                                             alt="Avatar"
+                                             class="w-full h-full object-cover"
+                                             onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='inline';">
+                                        <span style="display:none;" class="text-base">👤</span>
                                     </div>
                                     <div>
-                                        <div class="font-bold text-slate-900">{{ u.nombre }}</div>
-                                        <div class="text-[11px] text-slate-400 font-mono">{{ u.email }}</div>
+                                        <div class="font-bold text-white">{{ u.nombre }}</div>
+                                        <div class="text-[11px] text-stone-400 font-mono">{{ u.email }}</div>
                                     </div>
                                 </td>
                                 <td class="p-3.5">
-                                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold 
-                                        {% if u.rol == 'Administrador' %} bg-amber-100 text-amber-800 border border-amber-200
-                                        {% elif u.rol == 'Almacen' %} bg-blue-100 text-blue-800 border border-blue-200
-                                        {% else %} bg-emerald-100 text-emerald-800 border border-emerald-200 {% endif %}">
+                                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold
+                                        {% if u.rol == 'Administrador' %} bg-amber-500/20 text-amber-200 border border-amber-300/30
+                                        {% elif u.rol == 'Almacen' %} bg-orange-500/20 text-orange-200 border border-orange-300/30
+                                        {% else %} bg-emerald-500/20 text-emerald-200 border border-emerald-300/30 {% endif %}">
                                         {{ u.rol }}
                                     </span>
                                 </td>
                                 <td class="p-3.5">
                                     {% if u.en_linea == 1 %}
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> En línea
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">
+                                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> En línea
                                     </span>
                                     {% else %}
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-                                        <span class="w-2 h-2 rounded-full bg-slate-400"></span> Desconectado
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-stone-950/60 text-stone-400 border border-white/10">
+                                        <span class="w-2 h-2 rounded-full bg-stone-500"></span> Desconectado
                                     </span>
                                     {% endif %}
                                 </td>
-                                <td class="p-3.5 text-right space-x-2">
-                                    <button onclick='abrirModalEditar({{ u|tojson }})' class="bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold px-3 py-1.5 rounded-lg transition border border-blue-200 shadow-sm">
+                                <td class="p-3.5 text-right space-x-2 whitespace-nowrap">
+                                    <button type="button" onclick='abrirModalEditar({{ u|tojson }})'
+                                            class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-bold px-3 py-1.5 rounded-xl transition border border-amber-300/30 shadow-sm cursor-pointer">
                                         ✏️ Editar
                                     </button>
-                                    <button onclick="confirmarEliminar('{{ u.id }}', '{{ u.nombre }}')" class="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg transition border border-red-200 shadow-sm">
+                                    <button type="button" onclick="confirmarEliminar('{{ u.id }}', '{{ u.nombre|e }}')"
+                                            class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-3 py-1.5 rounded-xl transition border border-rose-400/30 shadow-sm cursor-pointer">
                                         🗑️ Eliminar
                                     </button>
                                 </td>
@@ -116,7 +187,9 @@
                             {% endfor %}
                         {% else %}
                             <tr>
-                                <td colspan="4" class="p-8 text-center text-slate-400 italic">No hay otros usuarios registrados en el sistema.</td>
+                                <td colspan="4" class="p-8 text-center text-stone-400 italic">
+                                    No hay otros usuarios registrados en el sistema.
+                                </td>
                             </tr>
                         {% endif %}
                     </tbody>
@@ -128,33 +201,37 @@
 </div>
 
 <!-- MODAL DE EDICIÓN -->
-<div id="modal-editar" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full space-y-4">
-        <div class="flex justify-between items-center border-b pb-3">
-            <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">✏️ Editar Usuario</h3>
-            <button onclick="cerrarModalEditar()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+<div id="modal-editar" class="fixed inset-0 bg-stone-950/75 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="usr-modal p-6 rounded-3xl max-w-md w-full space-y-4 text-stone-100">
+        <div class="flex justify-between items-center border-b border-amber-200/15 pb-3">
+            <h3 class="font-extrabold text-base text-amber-100 flex items-center gap-2">
+                <span>✏️</span>
+                <span>Editar Usuario</span>
+            </h3>
+            <button type="button" onclick="cerrarModalEditar()" class="text-stone-400 hover:text-white font-bold cursor-pointer">✕</button>
         </div>
 
         <form id="form-editar-usuario" onsubmit="enviarEdicionUsuario(event)" enctype="multipart/form-data" class="space-y-3 text-xs">
             <input type="hidden" id="edit-id" name="id">
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Nombre Completo</label>
-                <input type="text" id="edit-nombre" name="nombre" required class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                <label class="block font-semibold text-amber-200/85 mb-1">Nombre Completo</label>
+                <input type="text" id="edit-nombre" name="nombre" required class="usr-input w-full p-2.5 rounded-xl">
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Correo Electrónico</label>
-                <input type="email" id="edit-email" name="email" required class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                <label class="block font-semibold text-amber-200/85 mb-1">Correo Electrónico</label>
+                <input type="email" id="edit-email" name="email" required class="usr-input w-full p-2.5 rounded-xl">
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Nueva Contraseña (Opcional)</label>
-                <input type="password" name="password" placeholder="Dejar en blanco para mantener la actual" class="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50">
+                <label class="block font-semibold text-amber-200/85 mb-1">Nueva Contraseña (Opcional)</label>
+                <input type="password" name="password" placeholder="Dejar en blanco para mantener la actual"
+                       class="usr-input w-full p-2.5 rounded-xl">
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Rol en el Sistema</label>
-                <select id="edit-rol" name="rol" class="w-full p-2.5 border rounded-xl bg-slate-50 outline-none focus:ring-2 focus:ring-amber-500 font-medium">
+                <label class="block font-semibold text-amber-200/85 mb-1">Rol en el Sistema</label>
+                <select id="edit-rol" name="rol" class="usr-input w-full p-2.5 rounded-xl font-semibold">
                     <option value="Administrador">👑 Administrador</option>
                     <option value="Almacen">📦 Almacén</option>
                     <option value="Vendedor">🛒 Vendedor (POS)</option>
@@ -162,15 +239,18 @@
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-600 mb-1">Actualizar Fotografía</label>
-                <input type="file" name="foto" accept="image/*" class="w-full p-2 border rounded-xl bg-slate-50 text-slate-500 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                <label class="block font-semibold text-amber-200/85 mb-1">Actualizar Fotografía</label>
+                <input type="file" name="foto" accept="image/*"
+                       class="usr-input w-full p-2 rounded-xl text-stone-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-stone-950 hover:file:bg-amber-400">
             </div>
 
-            <div class="flex gap-2 pt-3 border-t">
-                <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl transition shadow">
+            <div class="flex gap-2.5 pt-3 border-t border-amber-200/15">
+                <button type="submit"
+                        class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold py-2.5 rounded-xl transition shadow cursor-pointer">
                     Guardar Cambios
                 </button>
-                <button type="button" onclick="cerrarModalEditar()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl transition">
+                <button type="button" onclick="cerrarModalEditar()"
+                        class="flex-1 bg-white/10 hover:bg-white/20 text-stone-200 font-bold py-2.5 rounded-xl transition cursor-pointer">
                     Cancelar
                 </button>
             </div>
@@ -179,16 +259,17 @@
 </div>
 
 <!-- MODAL DE NOTIFICACIÓN CORPORATIVO -->
-<div id="modal-notificacion" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all duration-300">
-    <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-sm w-full space-y-4 text-center transform scale-95 transition-transform duration-300">
-        <div id="notif-icon" class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner">
+<div id="modal-notificacion" class="fixed inset-0 bg-stone-950/75 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4 transition-all duration-300">
+    <div class="usr-modal p-6 rounded-3xl max-w-sm w-full space-y-4 text-center text-stone-100">
+        <div id="notif-icon" class="w-16 h-16 bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner">
             ✅
         </div>
         <div>
-            <h3 id="notif-titulo" class="font-extrabold text-xl text-slate-900">¡Éxito!</h3>
-            <p id="notif-mensaje" class="text-xs text-slate-500 mt-1">Operación realizada correctamente.</p>
+            <h3 id="notif-titulo" class="font-extrabold text-xl text-amber-100">¡Éxito!</h3>
+            <p id="notif-mensaje" class="text-xs text-stone-300/80 mt-1">Operación realizada correctamente.</p>
         </div>
-        <button onclick="cerrarModalNotificacion()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl shadow transition text-sm">
+        <button type="button" onclick="cerrarModalNotificacion()"
+                class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold py-2.5 rounded-xl shadow transition text-sm cursor-pointer">
             Aceptar
         </button>
     </div>
@@ -206,7 +287,7 @@ async function enviarRegistroUsuario(event) {
             body: formData
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
             form.reset();
             mostrarModalNotificacion("¡Usuario Creado!", data.mensaje || "La cuenta se ha registrado con éxito en el sistema.", "success");
@@ -242,7 +323,7 @@ async function enviarEdicionUsuario(event) {
             body: formData
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
             cerrarModalEditar();
             mostrarModalNotificacion("¡Actualización Exitosa!", data.mensaje || "Los datos del usuario se actualizaron correctamente.", "success");
@@ -261,7 +342,7 @@ async function confirmarEliminar(id, nombre) {
                 method: 'DELETE'
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
                 mostrarModalNotificacion("¡Usuario Eliminado!", data.mensaje || "La cuenta ha sido removida del sistema.", "success");
             } else {
@@ -280,10 +361,10 @@ function mostrarModalNotificacion(titulo, mensaje, tipo) {
     document.getElementById('notif-mensaje').innerText = mensaje;
 
     if (tipo === 'error') {
-        icono.className = "w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
+        icono.className = "w-16 h-16 bg-rose-500/20 border border-rose-400/35 text-rose-300 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
         icono.innerText = "❌";
     } else {
-        icono.className = "w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
+        icono.className = "w-16 h-16 bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner";
         icono.innerText = "✅";
     }
 
